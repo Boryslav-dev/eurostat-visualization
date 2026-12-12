@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { useCosts, useMeta } from '../api/hooks.ts';
 import type { Costs } from '../api/types.ts';
 import { Chart, type ChartOption } from '../components/Chart.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, Section, States } from '../components/ui.tsx';
-import { fmtValue, Num } from '../lib/format.tsx';
+import { fmtValue, Num, th } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { PageHead } from './common.tsx';
 
@@ -42,10 +43,10 @@ export function CostsPage() {
   const columns: Column<Row>[] = [
     { key: 'geo', header: 'Страна', sortable: true, cell: (r) => <span style={{ fontWeight: highlighted.has(r.geo) ? 600 : 400 }}>{countryName(meta, r.geo)}</span> },
     { key: 'year', header: 'Год', cell: (r) => <span className="num">{r.year}</span> },
-    { key: 'price', header: <>Цены <span className="unit">% с 2021</span></>, align: 'r', sortable: true, cell: (r) => <Num v={growth(r.price)} unit="percent" period={r.year} /> },
-    { key: 'labour', header: <>Труд <span className="unit">% с 2021</span></>, align: 'r', sortable: true, cell: (r) => <Num v={growth(r.labour)} unit="percent" period={r.year} /> },
-    { key: 'electricity', header: <>Электроэнергия <span className="unit">% с 2021</span></>, align: 'r', sortable: true, cell: (r) => <Num v={growth(r.electricity)} unit="percent" period={r.year} /> },
-    { key: 'pressure', header: <>Давление на маржу <span className="unit">п. п.</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.pressure} unit="pp" metric="pressure" period={r.year} /> },
+    { key: 'price', header: th('Цены', '% с 2021'), hint: GLOSSARY.pricesGrowth, align: 'r', sortable: true, cell: (r) => <Num v={growth(r.price)} unit="percent" period={r.year} /> },
+    { key: 'labour', header: th('Труд', '% с 2021'), hint: GLOSSARY.labourGrowth, align: 'r', sortable: true, cell: (r) => <Num v={growth(r.labour)} unit="percent" period={r.year} /> },
+    { key: 'electricity', header: th('Электроэнергия', '% с 2021'), hint: GLOSSARY.electricityGrowth, align: 'r', sortable: true, cell: (r) => <Num v={growth(r.electricity)} unit="percent" period={r.year} /> },
+    { key: 'pressure', header: th('Давление на маржу', 'п. п.'), hint: GLOSSARY.pressure, align: 'r', sortable: true, cell: (r) => <Num v={r.pressure} unit="pp" metric="pressure" period={r.year} /> },
   ];
 
   return (

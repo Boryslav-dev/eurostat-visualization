@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { EU_AGGREGATE, REGION_GROUPS } from '@atlas/domain';
 import { useBoundaries, useMeta, useRegions, useRegionTrend } from '../api/hooks.ts';
 import type { RegionRow } from '../api/types.ts';
@@ -55,8 +56,8 @@ export function RegionsPage() {
 
   const columns: Column<RegionRow>[] = [
     { key: 'name', header: 'Регион (NUTS 3)', sortable: true, cell: (r) => (<><span className="faint xs">{r.nuts}</span> {r.name}</>) },
-    { key: 'value', header: colHeader(m.label, m.unit), align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[f.metric]} metric={f.metric} bench={regionRef(f.metric)} refLabel="медианы регионов" /> },
-    ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: (() => { const x = RMETRICS.find((y) => y.key === k)!; return colHeader(x.label, x.unit); })(), align: 'r', cell: (r) => <Value mv={r.metrics[k]} metric={k} bench={regionRef(k)} refLabel="медианы регионов" /> }))),
+    { key: 'value', header: colHeader(m.label, m.unit), hint: GLOSSARY[f.metric], align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[f.metric]} metric={f.metric} bench={regionRef(f.metric)} refLabel="медианы регионов" /> },
+    ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: (() => { const x = RMETRICS.find((y) => y.key === k)!; return colHeader(x.label, x.unit); })(), hint: GLOSSARY[k], align: 'r', cell: (r) => <Value mv={r.metrics[k]} metric={k} bench={regionRef(k)} refLabel="медианы регионов" /> }))),
   ];
 
   const downloadCsv = () => {

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { EU_AGGREGATE } from '@atlas/domain';
 import { useCompare, useMarketSize, useMeta, useRisk } from '../api/hooks.ts';
 import { Chart, geoColor } from '../components/Chart.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, periodLabel, ScreenFilters, Section, Slider } from '../components/ui.tsx';
-import { Num } from '../lib/format.tsx';
+import { Num, th } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { PageHead } from './common.tsx';
@@ -12,14 +13,14 @@ import { RiskBadge, sortRows } from './costRisk.tsx';
 
 /** Ranking factors. dir +1: higher is better for an entrant. */
 const FACTORS = [
-  { key: 'size', w: 'wSize', label: 'Размер рынка', hint: 'оборот отрасли на жителя в ППС', unit: 'eur', dir: 1, def: 20 },
-  { key: 'power', w: 'wPower', label: 'Покупательная способность', hint: 'потребление на жителя, ЕС = 100', unit: 'index', dir: 1, def: 10 },
-  { key: 'growth', w: 'wGrowth', label: 'Реальный рост', hint: 'индекс объёма STS', unit: 'percent', dir: 1, def: 15 },
-  { key: 'net', w: 'wNet', label: 'Чистый баланс', hint: 'открытия минус закрытия', unit: 'percent', dir: 1, def: 10 },
-  { key: 'margin', w: 'wMargin', label: 'Маржа', hint: 'GOS / оборот', unit: 'percent', dir: 1, def: 15 },
-  { key: 'surv', w: 'wSurv', label: 'Выживаемость 3 года', hint: '', unit: 'percent', dir: 1, def: 10 },
-  { key: 'comp', w: 'wComp', label: 'Низкая конкуренция', hint: 'меньше фирм на 1000 жителей — лучше', unit: 'per_1000', dir: -1, def: 10 },
-  { key: 'risk', w: 'wRisk', label: 'Низкий риск', hint: 'рейтинг риска — меньше лучше', unit: 'index', dir: -1, def: 10 },
+  { key: 'size', w: 'wSize', label: 'Размер рынка', hint: 'оборот отрасли на жителя в ППС', unit: 'eur', dir: 1, def: 20, tip: GLOSSARY.finderSize },
+  { key: 'power', w: 'wPower', label: 'Покупательная способность', hint: 'потребление на жителя, ЕС = 100', unit: 'index', dir: 1, def: 10, tip: GLOSSARY.finderPower },
+  { key: 'growth', w: 'wGrowth', label: 'Реальный рост', hint: 'индекс объёма STS', unit: 'percent', dir: 1, def: 15, tip: GLOSSARY.realGrowth },
+  { key: 'net', w: 'wNet', label: 'Чистый баланс', hint: 'открытия минус закрытия', unit: 'percent', dir: 1, def: 10, tip: GLOSSARY.netRate },
+  { key: 'margin', w: 'wMargin', label: 'Маржа', hint: 'GOS / оборот', unit: 'percent', dir: 1, def: 15, tip: GLOSSARY.margin },
+  { key: 'surv', w: 'wSurv', label: 'Выживаемость 3 года', hint: '', unit: 'percent', dir: 1, def: 10, tip: GLOSSARY.s3 },
+  { key: 'comp', w: 'wComp', label: 'Низкая конкуренция', hint: 'меньше фирм на 1000 жителей — лучше', unit: 'per_1000', dir: -1, def: 10, tip: GLOSSARY.finderComp },
+  { key: 'risk', w: 'wRisk', label: 'Низкий риск', hint: 'рейтинг риска — меньше лучше', unit: 'index', dir: -1, def: 10, tip: GLOSSARY.finderRisk },
 ] as const;
 const DEFAULTS = Object.fromEntries(FACTORS.map((f) => [f.w, f.def])) as Record<(typeof FACTORS)[number]['w'], number>;
 const MIN_COVERAGE = 60;
@@ -98,7 +99,8 @@ export function FinderPage() {
     { key: 'geo', header: 'Страна', sortable: true, cell: (r) => <span style={{ fontWeight: highlighted.has(r.geo) ? 600 : 400 }}>{countryName(meta, r.geo)}</span> },
     {
       key: 'score',
-      header: <>Привлекательность <span className="unit">0–100</span></>,
+      header: th('Привлекательность', '0–100'),
+      hint: GLOSSARY.attractiveness,
       align: 'r',
       sortable: true,
       cell: (r) =>
@@ -110,7 +112,8 @@ export function FinderPage() {
     },
     ...FACTORS.map<Column<Row>>((f) => ({
       key: f.key,
-      header: <>{f.label} <span className="unit">{f.key === 'risk' ? '0–100' : f.key === 'size' ? '€ ППС' : f.key === 'power' ? 'ЕС = 100' : f.key === 'comp' ? 'на 1000' : '%'}</span></>,
+      header: th(f.label, f.key === 'risk' ? '0–100' : f.key === 'size' ? '€ ППС' : f.key === 'power' ? 'ЕС = 100' : f.key === 'comp' ? 'на 1000' : '%'),
+      hint: f.tip,
       align: 'r',
       sortable: true,
       cell: (r) => {
@@ -121,7 +124,7 @@ export function FinderPage() {
         return <span className={cls} title={title}><Num v={r.values[f.key]} unit={f.unit} /></span>;
       },
     })),
-    { key: 'coverage', header: <>Покрытие <span className="unit">% веса</span></>, align: 'r', sortable: true, cell: (r) => <span className="num faint">{r.coverage}</span> },
+    { key: 'coverage', header: th('Покрытие', '% веса'), hint: GLOSSARY.coverageWeight, align: 'r', sortable: true, cell: (r) => <span className="num faint">{r.coverage}</span> },
   ];
 
   return (

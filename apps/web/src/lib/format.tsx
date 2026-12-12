@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { fmtEur, fmtNum, fmtPct, type Unit } from '@atlas/domain';
 import type { MV } from '../api/types.ts';
 import { toneOf } from './tone.ts';
@@ -91,10 +92,15 @@ export function Value({ mv, digits, metric, bench, refLabel }: { mv: MV | undefi
 export function colHeader(label: string, unit: string) {
   const u = UNIT_LABEL[unit] ?? '';
   const name = u ? label.replace(new RegExp(`,?\\s*${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '') : label;
+  return th(name, u);
+}
+
+/** Column header: name (underlined when the column has a hint) plus an optional unit line. */
+export function th(name: ReactNode, unit?: ReactNode) {
   return (
     <>
-      {name}
-      {u && <span className="unit">{u}</span>}
+      <span className="th-name">{name}</span>
+      {unit ? <span className="unit">{unit}</span> : null}
     </>
   );
 }

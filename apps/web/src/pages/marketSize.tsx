@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { EU_AGGREGATE } from '@atlas/domain';
 import { useMarketSize, useMeta } from '../api/hooks.ts';
 import type { MarketSize } from '../api/types.ts';
 import { Chart, geoColor } from '../components/Chart.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, periodLabel, Section, States } from '../components/ui.tsx';
-import { fmtValue, Num } from '../lib/format.tsx';
+import { fmtValue, Num, th } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 
 type Row = MarketSize['rows'][number];
@@ -19,12 +20,12 @@ export function MarketSizeSection() {
 
   const columns: Column<Row>[] = [
     { key: 'geo', header: 'Страна', sortable: true, cell: (r) => <span style={{ fontWeight: highlighted.has(r.geo) ? 600 : 400 }}>{countryName(meta, r.geo)}</span> },
-    { key: 'turnover', header: <>Оборот отрасли <span className="unit">€ в год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.turnover} unit="eur" /> },
-    { key: 'turnPc', header: <>На жителя <span className="unit">€</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.turnPc} unit="eur" /> },
-    { key: 'pli', header: <>Уровень цен <span className="unit">ЕС = 100</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.pli} unit="index" period={r.pppYear ?? ''} /> },
-    { key: 'turnPcPps', header: <>На жителя в ППС <span className="unit">€ ЕС-27</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.turnPcPps} unit="eur" period={r.pppYear ?? ''} /> },
-    { key: 'aicPcPps', header: <>Потребление на жителя <span className="unit">ЕС = 100</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.aicPcPps} unit="index" metric="aicPcPps" bench={100} period={r.pppYear ?? ''} /> },
-    { key: 'gdpPcPps', header: <>ВВП на жителя <span className="unit">ЕС = 100</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.gdpPcPps} unit="index" metric="gdpPcPps" bench={100} period={r.pppYear ?? ''} /> },
+    { key: 'turnover', header: th('Оборот отрасли', '€ в год'), hint: GLOSSARY.turnover, align: 'r', sortable: true, cell: (r) => <Num v={r.turnover} unit="eur" /> },
+    { key: 'turnPc', header: th('На жителя', '€'), hint: GLOSSARY.turnPc, align: 'r', sortable: true, cell: (r) => <Num v={r.turnPc} unit="eur" /> },
+    { key: 'pli', header: th('Уровень цен', 'ЕС = 100'), hint: GLOSSARY.pli, align: 'r', sortable: true, cell: (r) => <Num v={r.pli} unit="index" period={r.pppYear ?? ''} /> },
+    { key: 'turnPcPps', header: th('На жителя в ППС', '€ ЕС-27'), hint: GLOSSARY.turnPcPps, align: 'r', sortable: true, cell: (r) => <Num v={r.turnPcPps} unit="eur" period={r.pppYear ?? ''} /> },
+    { key: 'aicPcPps', header: th('Потребление на жителя', 'ЕС = 100'), hint: GLOSSARY.aicPcPps, align: 'r', sortable: true, cell: (r) => <Num v={r.aicPcPps} unit="index" metric="aicPcPps" bench={100} period={r.pppYear ?? ''} /> },
+    { key: 'gdpPcPps', header: th('ВВП на жителя', 'ЕС = 100'), hint: GLOSSARY.gdpPcPps, align: 'r', sortable: true, cell: (r) => <Num v={r.gdpPcPps} unit="index" metric="gdpPcPps" bench={100} period={r.pppYear ?? ''} /> },
   ];
 
   return (

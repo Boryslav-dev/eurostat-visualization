@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface Column<R> {
   key: string;
@@ -8,6 +9,22 @@ export interface Column<R> {
   sortable?: boolean;
   sticky?: boolean;
   group?: string;
+  /** Plain-language explanation shown as a header tooltip. */
+  hint?: string;
+}
+
+/** Fixed-position tooltip under a header cell; a portal so the table's scroll box doesn't clip it. */
+function HeaderTip({ text, rect }: { text: string; rect: DOMRect }) {
+  const w = 300;
+  const left = Math.min(Math.max(8, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - 8);
+  const flip = rect.bottom + 160 > window.innerHeight;
+  const style = flip ? { left, bottom: window.innerHeight - rect.top + 8, width: w } : { left, top: rect.bottom + 8, width: w };
+  return createPortal(
+    <div className="th-tip" role="tooltip" style={style}>
+      {text}
+    </div>,
+    document.body,
+  );
 }
 
 /** Table with keyboard-sortable headers (buttons with aria-sort) and optional column groups. */
@@ -47,6 +64,20 @@ export function DataTable<R>({
       }
     });
   }
+  const uid = useId();
+  const [tip, setTip] = useState<{ key: string; rect: DOMRect } | null>(null);
+  useEffect(() => {
+    if (!tip) return;
+    const hide = () => setTip(null);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [tip]);
+  const labelCls = (c: Column<R>) => `th-label${c.hint ? ' has-hint' : ''}`;
+  const label = (c: Column<R>) => (typeof c.header === 'string' ? <span className="th-name">{c.header}</span> : c.header);
   const cls = (c: Column<R>) => [c.align, c.sticky && 'sticky-col', groupStart.has(c.key) && 'gstart'].filter(Boolean).join(' ') || undefined;
   return (
     <div className="table-wrap" style={maxHeight ? { maxHeight } : undefined}>
@@ -67,15 +98,29 @@ export function DataTable<R>({
               const active = sort === c.key;
               const ariaSort = active ? (dir === 'asc' ? 'ascending' : 'descending') : c.sortable ? 'none' : undefined;
               return (
-                <th key={c.key} className={cls(c)} aria-sort={ariaSort} scope="col">
+                <th
+                  key={c.key}
+                  className={cls(c)}
+                  aria-sort={ariaSort}
+                  scope="col"
+                  onMouseEnter={c.hint ? (e) => setTip({ key: c.key, rect: e.currentTarget.getBoundingClientRect() }) : undefined}
+                  onMouseLeave={c.hint ? () => setTip(null) : undefined}
+                  onFocus={c.hint ? (e) => setTip({ key: c.key, rect: e.currentTarget.getBoundingClientRect() }) : undefined}
+                  onBlur={c.hint ? () => setTip(null) : undefined}
+                >
                   {c.sortable && onSort ? (
-                    <button type="button" onClick={() => onSort(c.key)}>
-                      <span className="th-label">{c.header}</span>
+                    <button type="button" onClick={() => onSort(c.key)} aria-describedby={c.hint ? `${uid}-${c.key}` : undefined}>
+                      <span className={labelCls(c)}>{label(c)}</span>
+                      {'⁠'}
                       <span className={`th-sort${active ? ' on' : ''}`} aria-hidden>{active ? (dir === 'asc' ? '▲' : '▼') : '↕'}</span>
                     </button>
                   ) : (
-                    <span className="th-label">{c.header}</span>
+                    <span className={labelCls(c)} tabIndex={c.hint ? 0 : undefined} aria-describedby={c.hint ? `${uid}-${c.key}` : undefined}>
+                      {label(c)}
+                    </span>
                   )}
+                  {c.hint && <span id={`${uid}-${c.key}`} className="sr-only">{c.hint}</span>}
+                  {c.hint && tip?.key === c.key && <HeaderTip text={c.hint} rect={tip.rect} />}
                 </th>
               );
             })}

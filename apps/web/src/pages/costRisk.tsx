@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { EU_AGGREGATE } from '@atlas/domain';
 import { useCostStructure, useMeta, useRisk } from '../api/hooks.ts';
 import type { CostStructureRow, Meta, Risk, RiskRow } from '../api/types.ts';
 import { Chart, geoColor } from '../components/Chart.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, periodLabel, Section, States } from '../components/ui.tsx';
-import { fmtValue, Num } from '../lib/format.tsx';
+import { fmtValue, Num, th } from '../lib/format.tsx';
 import { scopeGeos, useScope } from '../state/scope.ts';
 
 export const RISK_UNIT: Record<string, string> = { deathRate: 'percent', s3: 'percent', margin: 'percent', bkrYoY: 'percent', netRate: 'percent', pressure: 'pp', volatility: 'pp' };
@@ -155,15 +156,15 @@ export function CostStructureSection() {
   const highlighted = useMemo(() => new Set([scope.geo, ...scope.compare]), [scope.geo, scope.compare]);
   const columns: Column<CostStructureRow>[] = [
     { key: 'geo', header: 'Страна', sortable: true, cell: (r) => <span style={{ fontWeight: highlighted.has(r.geo) ? 600 : 400 }}>{countryName(meta, r.geo)}</span> },
-    { key: 'purchasesShare', header: <>Закупки <span className="unit">% оборота</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.purchasesShare} unit="percent" /> },
-    { key: 'staffShare', header: <>Персонал <span className="unit">% оборота</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.staffShare} unit="percent" /> },
-    { key: 'gosShare', header: <>Прибыль <span className="unit">% оборота</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.gosShare} unit="percent" /> },
-    { key: 'staffToVa', header: <>Персонал / ДС <span className="unit">%</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.staffToVa} unit="percent" /> },
-    { key: 'empPerFirm', header: <>Занятых на фирму <span className="unit">чел.</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.empPerFirm} unit="index" /> },
-    { key: 'costPerEmployee', header: <>Затраты на наёмного <span className="unit">€ в год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.costPerEmployee} unit="eur" /> },
-    { key: 'costPerEmployeePps', header: <>То же в ППС <span className="unit">с поправкой на цены</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.costPerEmployeePps} unit="eur" period={r.pliYear ?? ''} /> },
-    { key: 'gosPerFirm', header: <>Прибыль на фирму <span className="unit">средняя, € в год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.gosPerFirm} unit="eur" /> },
-    { key: 'productivity', header: <>Производительность <span className="unit">ДС на занятого, €</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.productivity} unit="eur" /> },
+    { key: 'purchasesShare', header: th('Закупки', '% оборота'), hint: GLOSSARY.purchasesShare, align: 'r', sortable: true, cell: (r) => <Num v={r.purchasesShare} unit="percent" /> },
+    { key: 'staffShare', header: th('Персонал', '% оборота'), hint: GLOSSARY.staffShare, align: 'r', sortable: true, cell: (r) => <Num v={r.staffShare} unit="percent" /> },
+    { key: 'gosShare', header: th('Прибыль', '% оборота'), hint: GLOSSARY.gosShare, align: 'r', sortable: true, cell: (r) => <Num v={r.gosShare} unit="percent" /> },
+    { key: 'staffToVa', header: th('Персонал / ДС', '%'), hint: GLOSSARY.staffToVa, align: 'r', sortable: true, cell: (r) => <Num v={r.staffToVa} unit="percent" /> },
+    { key: 'empPerFirm', header: th('Занятых на фирму', 'чел.'), hint: GLOSSARY.empPerFirm, align: 'r', sortable: true, cell: (r) => <Num v={r.empPerFirm} unit="index" /> },
+    { key: 'costPerEmployee', header: th('Затраты на наёмного', '€ в год'), hint: GLOSSARY.costPerEmployee, align: 'r', sortable: true, cell: (r) => <Num v={r.costPerEmployee} unit="eur" /> },
+    { key: 'costPerEmployeePps', header: th('То же в ППС', 'с поправкой на цены'), hint: GLOSSARY.costPerEmployeePps, align: 'r', sortable: true, cell: (r) => <Num v={r.costPerEmployeePps} unit="eur" period={r.pliYear ?? ''} /> },
+    { key: 'gosPerFirm', header: th('Прибыль на фирму', 'средняя, € в год'), hint: GLOSSARY.gosPerFirm, align: 'r', sortable: true, cell: (r) => <Num v={r.gosPerFirm} unit="eur" /> },
+    { key: 'productivity', header: th('Производительность', 'ДС на занятого, €'), hint: GLOSSARY.productivity, align: 'r', sortable: true, cell: (r) => <Num v={r.productivity} unit="eur" /> },
   ];
   return (
     <States q={q} empty={(d) => !d.rows.length}>

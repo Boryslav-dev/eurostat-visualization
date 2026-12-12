@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { useMeta, usePulse } from '../api/hooks.ts';
 import type { GeoSeries, Pulse } from '../api/types.ts';
 import { Chart } from '../components/Chart.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, Section, States } from '../components/ui.tsx';
-import { Num } from '../lib/format.tsx';
+import { Num, th } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { linesOption, PageHead } from './common.tsx';
 
@@ -21,8 +22,8 @@ export function PulsePage() {
   const columns: Column<Row>[] = [
     { key: 'geo', header: 'Страна', sortable: true, cell: (r) => <span style={{ fontWeight: highlighted.has(r.geo) ? 600 : 400 }}>{countryName(meta, r.geo)}</span> },
     { key: 'period', header: 'Квартал', cell: (r) => <span className="num">{r.period}</span> },
-    { key: 'regYoY', header: <>Регистрации <span className="unit">% г/г</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.regYoY} unit="percent" metric="regYoY" period={r.period} /> },
-    { key: 'bkrYoY', header: <>Банкротства <span className="unit">% г/г</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.bkrYoY} unit="percent" metric="bkrYoY" period={r.period} /> },
+    { key: 'regYoY', header: th('Регистрации', '% г/г'), hint: GLOSSARY.regYoY, align: 'r', sortable: true, cell: (r) => <Num v={r.regYoY} unit="percent" metric="regYoY" period={r.period} /> },
+    { key: 'bkrYoY', header: th('Банкротства', '% г/г'), hint: GLOSSARY.bkrYoY, align: 'r', sortable: true, cell: (r) => <Num v={r.bkrYoY} unit="percent" metric="bkrYoY" period={r.period} /> },
   ];
 
   return (

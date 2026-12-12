@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { useNavigate } from 'react-router';
 import { DEFAULT_MIN_INDEX_COVERAGE_PCT, EU_AGGREGATE, SCORE_COMPONENTS } from '@atlas/domain';
 import { useMeta, useOpportunities, useRiskSectors } from '../api/hooks.ts';
@@ -6,7 +7,7 @@ import type { OpportunityRow } from '../api/types.ts';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { Check, countryName, NumberField, periodLabel, ScreenFilters, Section, SelectField, Slider, States } from '../components/ui.tsx';
 import { fmtNum, fmtPct } from '@atlas/domain';
-import { colHeader, UNIT_LABEL, Value } from '../lib/format.tsx';
+import { colHeader, th, UNIT_LABEL, Value } from '../lib/format.tsx';
 import { usePersistentState } from '../state/persist.ts';
 import { scopeToParams, useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
@@ -74,6 +75,7 @@ export function ScreenerPage() {
     {
       key: 'score',
       header: 'Индекс',
+      hint: GLOSSARY.screenerIndex,
       sortable: true,
       cell: (r) =>
         r.score === null ? (
@@ -85,16 +87,17 @@ export function ScreenerPage() {
           </span>
         ),
     },
-    { key: 'coverage', header: 'Покрытие', align: 'r', cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
+    { key: 'coverage', header: 'Покрытие', hint: GLOSSARY.screenerCoverage, align: 'r', cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
     {
       key: 'risk',
-      header: <>Риск <span className="unit">0–100</span></>,
+      header: th('Риск', '0–100'),
+      hint: GLOSSARY.risk,
       align: 'r',
       cell: (r) => (risk.isLoading ? <span className="faint">…</span> : <RiskBadge row={riskBy.get(r.nace)} />),
     },
     ...(['margin', 'realGrowth', 's3', 'density', 'netRate', 'turnPc'] as const).map<Column<OpportunityRow>>((k) => {
       const m = meta?.metrics.find((x) => x.key === k);
-      return { key: k, header: m ? colHeader(m.short, m.unit) : k, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} /> };
+      return { key: k, header: m ? colHeader(m.short, m.unit) : k, hint: GLOSSARY[k] ?? m?.description, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} /> };
     }),
   ];
 

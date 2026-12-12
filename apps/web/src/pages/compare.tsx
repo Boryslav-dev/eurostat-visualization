@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { useCompare, useMeta, useSummary } from '../api/hooks.ts';
 import { apiUrl } from '../api/client.ts';
 import type { MarketRow, MetricDef } from '../api/types.ts';
@@ -55,11 +56,8 @@ export function ComparePage() {
     ...metrics.map<Column<MarketRow>>((m) => ({
       key: m.key,
       group: GROUPS.find((g) => g.key === m.group)?.label,
-      header: (
-        <span title={m.description}>
-          {colHeader(m.short, m.unit)}
-        </span>
-      ),
+      header: colHeader(m.short, m.unit),
+      hint: GLOSSARY[m.key] ?? m.description,
       align: 'r',
       sortable: true,
       cell: (r) => <Value mv={r.metrics[m.key]} metric={m.key} bench={mode === 'country' ? euRef?.[m.key]?.value : undefined} />,

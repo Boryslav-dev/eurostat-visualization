@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { GLOSSARY } from '../lib/glossary.ts';
 import { EU_AGGREGATE } from '@atlas/domain';
 import { useBoundaries, useMeta, useTourism } from '../api/hooks.ts';
 import type { GeoSeries, Tourism } from '../api/types.ts';
@@ -6,7 +7,7 @@ import { Chart, geoColor } from '../components/Chart.tsx';
 import { ChoroplethMap } from '../components/ChoroplethMap.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, Section, States } from '../components/ui.tsx';
-import { fmtValue, Num } from '../lib/format.tsx';
+import { fmtValue, Num, th } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { linesOption, PageHead } from './common.tsx';
 
@@ -41,16 +42,16 @@ export function TourismPage() {
   const cCols: Column<CRow>[] = [
     { key: 'geo', header: 'Страна', sortable: true, cell: (r) => <span style={{ fontWeight: highlighted.has(r.geo) ? 600 : 400 }}>{countryName(meta, r.geo)}</span> },
     { key: 'year', header: 'Год', cell: (r) => <span className="num">{r.year}</span> },
-    { key: 'nights', header: <>Ночёвки <span className="unit">за год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.nights} unit="nights" period={r.year} /> },
-    { key: 'perCapita', header: <>На жителя <span className="unit">ночёвок</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.perCapita} unit="index" period={r.year} /> },
-    { key: 'foreignShare', header: <>Иностранцы <span className="unit">%</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.foreignShare} unit="percent" period={r.year} /> },
-    { key: 'yoy', header: <>К прошлому году <span className="unit">%</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.yoy} unit="percent" metric="tourYoY" period={r.year} /> },
-    { key: 'vs2019', header: <>К 2019 <span className="unit">%</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.vs2019} unit="percent" metric="tourYoY" period={r.year} /> },
+    { key: 'nights', header: th('Ночёвки', 'за год'), hint: GLOSSARY.nights, align: 'r', sortable: true, cell: (r) => <Num v={r.nights} unit="nights" period={r.year} /> },
+    { key: 'perCapita', header: th('На жителя', 'ночёвок'), hint: GLOSSARY.nightsPerCapita, align: 'r', sortable: true, cell: (r) => <Num v={r.perCapita} unit="index" period={r.year} /> },
+    { key: 'foreignShare', header: th('Иностранцы', '%'), hint: GLOSSARY.foreignShare, align: 'r', sortable: true, cell: (r) => <Num v={r.foreignShare} unit="percent" period={r.year} /> },
+    { key: 'yoy', header: th('К прошлому году', '%'), hint: GLOSSARY.tourYoY, align: 'r', sortable: true, cell: (r) => <Num v={r.yoy} unit="percent" metric="tourYoY" period={r.year} /> },
+    { key: 'vs2019', header: th('К 2019', '%'), hint: GLOSSARY.tourVs2019, align: 'r', sortable: true, cell: (r) => <Num v={r.vs2019} unit="percent" metric="tourYoY" period={r.year} /> },
   ];
   const rCols: Column<RRow>[] = [
     { key: 'name', header: 'Регион (NUTS 3)', sortable: true, cell: (r) => <><span className="faint xs">{r.nuts}</span> {r.name}</> },
-    { key: 'nights', header: <>Ночёвки <span className="unit">за год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.nights} unit="nights" /> },
-    { key: 'perThousand', header: <>На 1000 жителей</>, align: 'r', sortable: true, cell: (r) => <Num v={r.perThousand} unit="persons" /> },
+    { key: 'nights', header: th('Ночёвки', 'за год'), hint: GLOSSARY.nights, align: 'r', sortable: true, cell: (r) => <Num v={r.nights} unit="nights" /> },
+    { key: 'perThousand', header: 'На 1000 жителей', hint: GLOSSARY.nightsPerThousand, align: 'r', sortable: true, cell: (r) => <Num v={r.perThousand} unit="persons" /> },
   ];
 
   return (
