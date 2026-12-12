@@ -83,7 +83,7 @@ export function ScreenerPage() {
     { key: 'coverage', header: 'Покрытие', align: 'r', cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
     ...(['margin', 'realGrowth', 's3', 'density', 'netRate', 'turnPc'] as const).map<Column<OpportunityRow>>((k) => {
       const m = meta?.metrics.find((x) => x.key === k);
-      return { key: k, header: <>{m?.short ?? k} <span className="unit">{m ? UNIT_LABEL[m.unit] : ''}</span></>, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} /> };
+      return { key: k, header: <>{m?.short ?? k} <span className="unit">{m ? UNIT_LABEL[m.unit] : ''}</span></>, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} /> };
     }),
   ];
 

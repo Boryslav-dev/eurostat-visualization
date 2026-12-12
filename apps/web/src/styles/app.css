@@ -557,10 +557,10 @@ textarea {
   margin-top: 4px;
 }
 .delta-up {
-  color: var(--up);
+  color: var(--good);
 }
 .delta-down {
-  color: var(--down);
+  color: var(--bad);
 }
 
 /* The quality mark: every value carries its own data status */
@@ -1073,4 +1073,21 @@ table.dt {
   .snap span {
     display: none;
   }
+}
+
+/* ---------- Good / bad toning (colour + arrow, never colour alone) ---------- */
+.tone-pos {
+  color: var(--good);
+}
+.tone-neg {
+  color: var(--bad);
+}
+.tone-mark {
+  font-size: 0.62em;
+  margin-right: 3px;
+  vertical-align: 0.15em;
+}
+.kpi-value .tone-mark {
+  font-size: 0.45em;
+  vertical-align: 0.35em;
 }

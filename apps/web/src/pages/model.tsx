@@ -44,6 +44,7 @@ export function ModelPage() {
       <States q={q} height={120}>
         {(d) => {
           const primary = d.benchmarks.find((b) => b.geo === scope.geo) ?? d.benchmarks[0];
+          const euMargin = d.benchmarks.find((b) => b.geo === 'EU27_2020')?.margin.value;
           const r = d.result;
           return (
             <>
@@ -119,7 +120,7 @@ export function ModelPage() {
                         {d.benchmarks.map((b) => (
                           <tr key={b.geo}>
                             <td>{countryName(meta, b.geo)}</td>
-                            <td className="r"><Value mv={b.margin} /></td>
+                            <td className="r"><Value mv={b.margin} metric="margin" bench={b.geo === 'EU27_2020' ? undefined : euMargin} /></td>
                             <td className="r num">{b.profitAtVolume === null ? <span className="na" title={reasonText(b.margin.reason)}>н/д</span> : fmtEur(b.profitAtVolume, 2)}</td>
                             <td className="r num">{b.avgMonthlyTurnover === null ? <span className="na">н/д</span> : fmtEur(b.avgMonthlyTurnover)}</td>
                           </tr>

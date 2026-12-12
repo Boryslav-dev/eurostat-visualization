@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useCompare, useMeta } from '../api/hooks.ts';
+import { useCompare, useMeta, useSummary } from '../api/hooks.ts';
 import { apiUrl } from '../api/client.ts';
 import type { MarketRow, MetricDef } from '../api/types.ts';
 import { Chart } from '../components/Chart.tsx';
@@ -28,6 +28,7 @@ export function ComparePage() {
   const mode = f.mode === 'sector' ? 'sector' : 'country';
   const dir = f.dir === 'asc' ? 'asc' : 'desc';
   const cursor = cursors[cursors.length - 1] ?? null;
+  const euRef = useSummary(scope).data?.eu?.metrics;
   const q = useCompare({ mode, geo: scope.geo, nace: scope.nace, period: scope.period, sort: f.sort, dir, limit: 50, cursor });
   const groups = f.groups.split(',').filter(Boolean);
   const metrics = (meta?.metrics ?? []).filter((m) => groups.includes(m.group));
@@ -61,7 +62,7 @@ export function ComparePage() {
       ),
       align: 'r',
       sortable: true,
-      cell: (r) => <Value mv={r.metrics[m.key]} />,
+      cell: (r) => <Value mv={r.metrics[m.key]} metric={m.key} bench={mode === 'country' ? euRef?.[m.key]?.value : undefined} />,
     })),
   ];
 
@@ -144,7 +145,7 @@ export function ComparePage() {
         <Section
           title="Таблица"
           sub={q.data ? `${q.data.total} строк` : undefined}
-          foot="Флаги над числом: p — предварительные, e — оценка, b — разрыв ряда. Наведите на значение, чтобы увидеть источник и период."
+          foot="▲ зелёный — лучше, ▼ красный — хуже. Динамика (баланс, рост) — относительно нуля, уровни (маржа, доли открытий и закрытий, выживаемость) — относительно ЕС-27; в пределах ±10% цвет не меняется. Флаги над числом: p — предварительные, e — оценка, b — разрыв ряда. Наведите на значение, чтобы увидеть источник и период."
         >
           <States q={q} empty={(d) => !d.rows.length}>
             {(d) => (

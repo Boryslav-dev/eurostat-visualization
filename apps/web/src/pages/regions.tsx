@@ -7,6 +7,7 @@ import { ChoroplethMap } from '../components/ChoroplethMap.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, periodLabel, ScreenFilters, Section, SelectField, States } from '../components/ui.tsx';
 import { fmtValue, UNIT_LABEL, Value } from '../lib/format.tsx';
+import { median } from '../lib/tone.ts';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { PageHead } from './common.tsx';
@@ -31,6 +32,7 @@ export function RegionsPage() {
   const country = scope.geo === EU_AGGREGATE ? 'ES' : scope.geo;
   const q = useRegions({ country, nace: f.group ? undefined : scope.nace, group: f.group || undefined, period: scope.period, metric: f.metric });
   const shapes = useBoundaries('nuts', country);
+  const regionRef = (k: string) => median((q.data?.rows ?? []).map((r) => r.metrics[k]?.value));
   const trend = useRegionTrend(sel, q.data?.regionGroup ?? null);
   const m = RMETRICS.find((x) => x.key === f.metric) ?? RMETRICS[0]!;
   const fmt = useMemo(() => (v: number) => fmtValue(v, m.unit), [m.unit]);
@@ -52,8 +54,8 @@ export function RegionsPage() {
 
   const columns: Column<RegionRow>[] = [
     { key: 'name', header: 'Регион (NUTS 3)', sortable: true, cell: (r) => (<><span className="faint xs">{r.nuts}</span> {r.name}</>) },
-    { key: 'value', header: <>{m.label} <span className="unit">{UNIT_LABEL[m.unit]}</span></>, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[f.metric]} /> },
-    ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: RMETRICS.find((x) => x.key === k)!.label, align: 'r', cell: (r) => <Value mv={r.metrics[k]} /> }))),
+    { key: 'value', header: <>{m.label} <span className="unit">{UNIT_LABEL[m.unit]}</span></>, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[f.metric]} metric={f.metric} bench={regionRef(f.metric)} refLabel="медианы регионов" /> },
+    ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: RMETRICS.find((x) => x.key === k)!.label, align: 'r', cell: (r) => <Value mv={r.metrics[k]} metric={k} bench={regionRef(k)} refLabel="медианы регионов" /> }))),
   ];
 
   const downloadCsv = () => {

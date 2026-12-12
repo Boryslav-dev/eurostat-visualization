@@ -1,5 +1,6 @@
 import { fmtEur, fmtNum, fmtPct, type Unit } from '@atlas/domain';
 import type { MV } from '../api/types.ts';
+import { toneOf } from './tone.ts';
 
 export const UNIT_LABEL: Record<string, string> = {
   enterprises: 'предпр.',
@@ -52,7 +53,8 @@ export function fmtValue(v: number | null | undefined, unit: Unit | string): str
 }
 
 /** A value with its quality: flags as a superscript, null as a dotted "нет данных" with the reason. Never 0 for null. */
-export function Value({ mv, digits }: { mv: MV | undefined; digits?: number }) {
+/** `metric` + optional `bench` (EU-27 value) turn on green/red toning; neutral range keeps the default ink. */
+export function Value({ mv, digits, metric, bench, refLabel }: { mv: MV | undefined; digits?: number; metric?: string; bench?: number | null; refLabel?: string }) {
   if (!mv || mv.value === null) {
     const excluded = mv?.quality === 'excluded';
     return (
@@ -63,9 +65,11 @@ export function Value({ mv, digits }: { mv: MV | undefined; digits?: number }) {
   }
   const text = digits !== undefined ? fmtNum(mv.value, digits) : fmtValue(mv.value, mv.unit);
   const src = mv.provenance ? `${mv.provenance.source}/${mv.provenance.dataset} · ${mv.provenance.metric}` : '';
-  const tip = [`Период: ${mv.period}`, src && `Источник: ${src}`, mv.flags.length ? `Флаги: ${flagsText(mv.flags)}` : ''].filter(Boolean).join('\n');
+  const t = toneOf(metric, mv.value, bench, refLabel);
+  const tip = [t.why, `Период: ${mv.period}`, src && `Источник: ${src}`, mv.flags.length ? `Флаги: ${flagsText(mv.flags)}` : ''].filter(Boolean).join('\n');
   return (
-    <span className="v num" title={tip}>
+    <span className={`v num${t.tone ? ` tone-${t.tone}` : ''}`} title={tip}>
+      {t.tone && <span className="tone-mark" aria-label={t.tone === 'pos' ? 'лучше' : 'хуже'}>{t.tone === 'pos' ? '▲' : '▼'}</span>}
       {text}
       {mv.flags.length > 0 && <span className="flagmark">{mv.flags.join('')}</span>}
     </span>

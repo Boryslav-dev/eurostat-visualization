@@ -6,6 +6,9 @@
   --acc-soft: #e8eefe;
   --up: #0e9f8a;
   --down: #d4493f;
+  /* status inks, AA on white: good 5.1:1, bad 5.6:1 */
+  --good: #137a3a;
+  --bad: #c62828;
   --ctx-bg: #f2f5ff;
   --ctx-line: #d5defb;
 

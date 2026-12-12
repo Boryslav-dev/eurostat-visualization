@@ -12,14 +12,12 @@ import { barsOption, linesOption, metricOptions, PageHead, seriesNote, withUnit 
 const EUROPE: [[number, number], [number, number]] = [[-11, 71], [34, 35]];
 const KPI_KEYS = ['active', 'netRate', 'margin', 'density', 'realGrowth'] as const;
 
-function Kpi({ label, mv, eu, signed }: { label: string; mv: MV | undefined; eu: MV | undefined; signed?: boolean }) {
-  const v = mv?.value ?? null;
-  const cls = signed && v !== null ? (v > 0 ? 'delta-up' : v < 0 ? 'delta-down' : '') : '';
+function Kpi({ label, metric, mv, eu }: { label: string; metric: string; mv: MV | undefined; eu: MV | undefined }) {
   return (
     <div className="kpi">
       <div className="kpi-label">{label}</div>
-      <div className={`kpi-value ${cls}`}>
-        <Value mv={mv} />
+      <div className="kpi-value">
+        <Value mv={mv} metric={metric} bench={eu?.value} />
       </div>
       <div className="kpi-ref">
         ЕС-27: <Value mv={eu} /> <span className="faint">· {mv?.period ?? ''}</span>
@@ -56,7 +54,7 @@ export function OverviewPage() {
           <div className="kpis">
             {KPI_KEYS.map((k) => {
               const m = meta?.metrics.find((x) => x.key === k);
-              return <Kpi key={k} label={m ? withUnit(m.label, m.unit) : k} mv={d.primary.metrics[k]} eu={d.eu?.metrics[k]} signed={k === 'netRate' || k === 'realGrowth'} />;
+              return <Kpi key={k} label={m ? withUnit(m.label, m.unit) : k} mv={d.primary.metrics[k]} metric={k} eu={d.eu?.metrics[k]} />;
             })}
           </div>
         )}
