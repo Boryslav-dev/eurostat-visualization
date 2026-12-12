@@ -35,14 +35,19 @@ export function DataTable<R>({
   maxHeight?: number;
 }) {
   const groups: { name: string; span: number }[] = [];
+  const groupStart = new Set<string>();
   if (columns.some((c) => c.group)) {
-    for (const c of columns) {
+    columns.forEach((c, i) => {
       const g = c.group ?? '';
       const last = groups[groups.length - 1];
       if (last && last.name === g) last.span++;
-      else groups.push({ name: g, span: 1 });
-    }
+      else {
+        groups.push({ name: g, span: 1 });
+        if (i > 0) groupStart.add(c.key);
+      }
+    });
   }
+  const cls = (c: Column<R>) => [c.align, c.sticky && 'sticky-col', groupStart.has(c.key) && 'gstart'].filter(Boolean).join(' ') || undefined;
   return (
     <div className="table-wrap" style={maxHeight ? { maxHeight } : undefined}>
       <table className="dt">
@@ -51,7 +56,7 @@ export function DataTable<R>({
           {groups.length > 0 && (
             <tr className="groups">
               {groups.map((g, i) => (
-                <th key={i} colSpan={g.span} className={i === 0 ? 'sticky-col' : undefined}>
+                <th key={i} colSpan={g.span} className={i === 0 ? 'sticky-col' : 'gstart'}>
                   {g.name}
                 </th>
               ))}
@@ -62,14 +67,14 @@ export function DataTable<R>({
               const active = sort === c.key;
               const ariaSort = active ? (dir === 'asc' ? 'ascending' : 'descending') : c.sortable ? 'none' : undefined;
               return (
-                <th key={c.key} className={[c.align, c.sticky && 'sticky-col'].filter(Boolean).join(' ') || undefined} aria-sort={ariaSort} scope="col">
+                <th key={c.key} className={cls(c)} aria-sort={ariaSort} scope="col">
                   {c.sortable && onSort ? (
                     <button type="button" onClick={() => onSort(c.key)}>
-                      {c.header}
-                      <span aria-hidden>{active ? (dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+                      <span className="th-label">{c.header}</span>
+                      <span className={`th-sort${active ? ' on' : ''}`} aria-hidden>{active ? (dir === 'asc' ? '▲' : '▼') : '↕'}</span>
                     </button>
                   ) : (
-                    c.header
+                    <span className="th-label">{c.header}</span>
                   )}
                 </th>
               );
@@ -88,7 +93,7 @@ export function DataTable<R>({
                 onKeyDown={onRowClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onRowClick(r)) : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={[c.align, c.sticky && 'sticky-col'].filter(Boolean).join(' ') || undefined}>
+                  <td key={c.key} className={cls(c)}>
                     {c.cell(r)}
                   </td>
                 ))}

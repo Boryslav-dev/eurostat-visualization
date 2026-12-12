@@ -689,8 +689,39 @@ table.dt {
   all: unset;
   cursor: pointer;
   display: inline-flex;
-  gap: 4px;
-  align-items: center;
+  gap: 5px;
+  align-items: flex-end;
+  max-width: 100%;
+}
+/* Header = name on top, unit on its own muted line; numeric columns align right with the sort mark on the left */
+.dt th .th-label {
+  display: inline-block;
+  line-height: 1.3;
+}
+.dt th .th-label .unit {
+  display: block;
+  font-size: 11px;
+}
+.dt th .th-sort {
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+.dt th .th-sort.on {
+  color: var(--acc);
+}
+.dt th.r button {
+  flex-direction: row-reverse;
+}
+.dt th.r .th-label {
+  text-align: right;
+}
+.dt .gstart {
+  border-left: 1px solid var(--line);
+}
+.dt thead tr.groups th {
+  text-align: left;
 }
 .dt th button:focus-visible {
   box-shadow: var(--focus);

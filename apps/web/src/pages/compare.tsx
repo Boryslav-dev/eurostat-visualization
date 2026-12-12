@@ -5,7 +5,7 @@ import type { MarketRow, MetricDef } from '../api/types.ts';
 import { Chart } from '../components/Chart.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { Check, countryName, naceName, periodLabel, ScreenFilters, Section, Seg, SelectField, States } from '../components/ui.tsx';
-import { UNIT_LABEL, fmtValue, Value } from '../lib/format.tsx';
+import { colHeader, UNIT_LABEL, fmtValue, Value } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { metricOptions, PageHead, withUnit } from './common.tsx';
@@ -57,7 +57,7 @@ export function ComparePage() {
       group: GROUPS.find((g) => g.key === m.group)?.label,
       header: (
         <span title={m.description}>
-          {m.short} <span className="unit">{UNIT_LABEL[m.unit]}</span>
+          {colHeader(m.short, m.unit)}
         </span>
       ),
       align: 'r',

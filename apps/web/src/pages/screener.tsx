@@ -6,7 +6,7 @@ import type { OpportunityRow } from '../api/types.ts';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { Check, countryName, NumberField, periodLabel, ScreenFilters, Section, SelectField, Slider, States } from '../components/ui.tsx';
 import { fmtNum, fmtPct } from '@atlas/domain';
-import { UNIT_LABEL, Value } from '../lib/format.tsx';
+import { colHeader, UNIT_LABEL, Value } from '../lib/format.tsx';
 import { usePersistentState } from '../state/persist.ts';
 import { scopeToParams, useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
@@ -85,7 +85,7 @@ export function ScreenerPage() {
     { key: 'coverage', header: 'Покрытие', align: 'r', cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
     ...(['margin', 'realGrowth', 's3', 'density', 'netRate', 'turnPc'] as const).map<Column<OpportunityRow>>((k) => {
       const m = meta?.metrics.find((x) => x.key === k);
-      return { key: k, header: <>{m?.short ?? k} <span className="unit">{m ? UNIT_LABEL[m.unit] : ''}</span></>, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} /> };
+      return { key: k, header: m ? colHeader(m.short, m.unit) : k, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} /> };
     }),
   ];
 

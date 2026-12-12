@@ -87,6 +87,18 @@ export function Value({ mv, digits, metric, bench, refLabel }: { mv: MV | undefi
   );
 }
 
+/** Column header: name + unit on a second line; a unit already inside the name (", %") is moved, not repeated. */
+export function colHeader(label: string, unit: string) {
+  const u = UNIT_LABEL[unit] ?? '';
+  const name = u ? label.replace(new RegExp(`,?\\s*${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '') : label;
+  return (
+    <>
+      {name}
+      {u && <span className="unit">{u}</span>}
+    </>
+  );
+}
+
 /** Plain number rendered through Value (н/д for null, optional toning). */
 export function Num({ v, unit, metric, bench, refLabel, period = '' }: { v: number | null | undefined; unit: Unit | string; metric?: string; bench?: number | null; refLabel?: string; period?: string }) {
   const mv = { value: v ?? null, unit, quality: v == null ? 'missing' : 'published', flags: [], reason: v == null ? 'missing' : null, period, provenance: null } as unknown as MV;
