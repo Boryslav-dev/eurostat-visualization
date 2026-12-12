@@ -132,7 +132,6 @@ export function RegionsPage() {
           )}
         </Section>
       </div>
-      <div style={{ height: 18 }} />
       {q.data && <WhiteSpots data={q.data} onSelect={setSel} />}
       <Section title="Регионы" sub={q.data ? `${q.data.coverage.withValue} из ${q.data.coverage.regions} с данными` : undefined}>
         <States q={q} empty={(d) => !d.rows.length}>

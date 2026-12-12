@@ -257,6 +257,10 @@ textarea {
   padding: 18px 22px 40px;
   min-width: 0;
 }
+/* One vertical rhythm between top-level page blocks, same as the grid gap */
+.main > * + * {
+  margin-top: 18px;
+}
 .page-head {
   display: flex;
   align-items: flex-end;
@@ -490,6 +494,13 @@ textarea {
 }
 .grid.cols-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A lone last card takes the whole row instead of leaving a hole beside it */
+.grid.cols-2 > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.grid > .kpis {
+  margin-bottom: 0;
 }
 .grid.cols-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));

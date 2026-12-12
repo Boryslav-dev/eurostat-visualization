@@ -107,9 +107,7 @@ export function DemandPage() {
           );
         }}
       </States>
-      <div style={{ marginTop: 16 }}>
-        <MarketSizeSection />
-      </div>
+      <MarketSizeSection />
     </>
   );
 }
