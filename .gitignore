@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vercel/
+.superpowers/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+.turbo/
+playwright-report/
+test-results/
+.DS_Store
