@@ -313,7 +313,7 @@ export interface StartSide {
 export interface CountryStart { snapshotId: string; geo: string; period: string; nace: string; country: StartSide; eu: StartSide }
 
 export type Verdict = 'good' | 'bad' | 'neutral' | 'na';
-export interface ConclusionCard { key: string; group: string; title: string; verdict: Verdict; headline: string; text: string; facts: { label: string; value: string; ref?: string }[]; link?: string }
+export interface ConclusionCard { key: string; group: string; title: string; verdict: Verdict; headline: string; text: string; facts: { label: string; value: string; ref?: string }[]; link?: string; refLabel?: string }
 export interface MarketTypeCard {
   key: string;
   label: string;

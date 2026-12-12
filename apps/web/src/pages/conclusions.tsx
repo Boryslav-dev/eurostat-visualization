@@ -65,7 +65,7 @@ function VCard({ c, search, refLabel }: { c: ConclusionCard; search: string; ref
         <table className="vfacts">
           {c.facts.some((f) => f.ref) && (
             <thead>
-              <tr><th /><th className="r">здесь</th><th className="r">{refLabel}</th></tr>
+              <tr><th /><th className="r">здесь</th><th className="r">{c.refLabel ?? refLabel}</th></tr>
             </thead>
           )}
           <tbody>
@@ -144,7 +144,7 @@ export function ConclusionsPage() {
   return (
     <>
       <PageHead title={`Выводы: ${naceName(meta, scope.nace)}`}>
-        {countryName(meta, scope.geo)}, {periodLabel(scope.period)}. Все показатели в одном месте, переведённые на простой язык. Сравнение — с ЕС-27.
+        {countryName(meta, scope.geo)}, {periodLabel(scope.period)}. Все показатели в одном месте, переведённые на простой язык. Сравнение — {scope.geo === 'EU27_2020' ? 'с медианой стран' : 'с ЕС-27'}.
       </PageHead>
       <States q={q} height={320}>
         {(d) => {

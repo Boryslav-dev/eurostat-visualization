@@ -79,7 +79,7 @@ export async function pulseData(pool: Pool, snapshotId: string, nace: string) {
   const table = ALL_GEOS.map((x) => {
     const reg = yoy(pick(x, 'pulse.registrations', ['NSA', 'SCA']).points, 4);
     const bkr = yoy(pick(x, 'pulse.bankruptcies', ['NSA', 'SCA']).points, 4);
-    return { geo: x, period: reg.period ?? bkr.period, regYoY: reg.value, bkrYoY: bkr.value };
+    return { geo: x, period: reg.period ?? bkr.period, regPeriod: reg.period, bkrPeriod: bkr.period, regYoY: reg.value, bkrYoY: bkr.value };
   }).filter((t) => t.period);
   return { group: g, pick, table };
 }
