@@ -24,7 +24,6 @@ export function getPool(url: string = databaseUrl()): pg.Pool {
       idleTimeoutMillis: 10_000,
       ...(needsSsl ? { ssl: { rejectUnauthorized: true } } : {}),
     });
-    pool.on('end', () => pools.delete(url));
     const end = pool.end.bind(pool);
     pool.end = (async () => {
       pools.delete(url);
