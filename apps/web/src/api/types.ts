@@ -252,3 +252,53 @@ export interface Tourism {
   regions: { year: string | null; rows: { nuts: string; name: string; nights: number | null; perThousand: number | null }[] };
   note: string;
 }
+
+export interface CostStructureRow {
+  geo: string;
+  staffShare: number | null;
+  gosShare: number | null;
+  vaShare: number | null;
+  purchasesShare: number | null;
+  empPerFirm: number | null;
+  costPerEmployee: number | null;
+  productivity: number | null;
+  staffToVa: number | null;
+}
+export interface CostStructure { snapshotId: string; nace: string; period: string; rows: CostStructureRow[]; note: string }
+
+export type RiskLevel = 'low' | 'medium' | 'high';
+export interface RiskFactorDef { key: string; label: string; dir: 1 | -1; weight: number }
+export interface RiskRow {
+  geo: string;
+  score: number | null;
+  level: RiskLevel | null;
+  coverage: number;
+  factors: { key: string; value: number | null; percentile: number | null; weight: number }[];
+}
+export interface Risk {
+  snapshotId: string;
+  nace: string;
+  period: string;
+  factors: RiskFactorDef[];
+  minCoverage: number;
+  pulseGroup: { code: string; label: string; exact: boolean };
+  rows: RiskRow[];
+  note: string;
+}
+
+interface Dated { value: number | null; period: string | null }
+export interface StartSide {
+  birthRate: number | null;
+  deathRate: number | null;
+  netRate: number | null;
+  s3: number | null;
+  density: number | null;
+  active: number | null;
+  regYoY: number | null;
+  bkrYoY: number | null;
+  pulsePeriod: string | null;
+  electricity: Dated;
+  minWage: Dated;
+  pli: Dated;
+}
+export interface CountryStart { snapshotId: string; geo: string; period: string; nace: string; country: StartSide; eu: StartSide }

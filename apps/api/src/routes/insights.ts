@@ -62,6 +62,114 @@ const annualFromSemesters = (pts: PointRec[]) => {
   return [...by.entries()].sort().map(([y, v]) => ({ period: y, value: v.length === 2 ? (v[0]! + v[1]!) / 2 : null }));
 };
 
+type Pool = Deps['pool'];
+
+/** Pulse data for the industry's NACE group: per-geo series picker + YoY table (same quarter, unadjusted preferred). */
+export async function pulseData(pool: Pool, snapshotId: string, nace: string) {
+  const g = rbGroup(nace);
+  const kinds = ['pulse.registrations:SCA', 'pulse.registrations:NSA', 'pulse.bankruptcies:SCA', 'pulse.bankruptcies:NSA'];
+  const recs = await loadPoints(pool, snapshotId, { kinds, geos: ALL_GEOS, codes: [g.code] });
+  const pick = (geoCode: string, metric: string, pref: string[]) => {
+    for (const a of pref) {
+      const pts = recs.filter((p) => p.geo === geoCode && p.kind === `${metric}:${a}`);
+      if (pts.some((p) => p.value !== null)) return { adjustment: a, points: pts };
+    }
+    return { adjustment: null as string | null, points: [] as PointRec[] };
+  };
+  const table = ALL_GEOS.map((x) => {
+    const reg = yoy(pick(x, 'pulse.registrations', ['NSA', 'SCA']).points, 4);
+    const bkr = yoy(pick(x, 'pulse.bankruptcies', ['NSA', 'SCA']).points, 4);
+    return { geo: x, period: reg.period ?? bkr.period, regYoY: reg.value, bkrYoY: bkr.value };
+  }).filter((t) => t.period);
+  return { group: g, pick, table };
+}
+
+/** Margin pressure inputs rebased to 2021 = 100, plus the latest-common-year table. */
+export async function costsData(pool: Pool, snapshotId: string, nace: string) {
+  const price = priceIndexFor(nace);
+  const lci = lciCode(nace);
+  const [prices, labour, elec] = await Promise.all([
+    loadPoints(pool, snapshotId, { kinds: ['price.hicp'], geos: ALL_GEOS, codes: [price.code] }),
+    loadPoints(pool, snapshotId, { kinds: ['cost.labour_index'], geos: ALL_GEOS, codes: [lci] }),
+    loadPoints(pool, snapshotId, { kinds: ['cost.electricity'], geos: ALL_GEOS, codes: ['MWH20-499'] }),
+  ]);
+  const of = (recs: PointRec[], x: string) => recs.filter((p) => p.geo === x);
+  const build = (x: string) => {
+    const p = rebase(of(prices, x).map((r) => ({ period: r.period, value: r.value })));
+    const l = rebase(of(labour, x).map((r) => ({ period: r.period, value: r.value })));
+    const e = rebase(annualFromSemesters(of(elec, x)));
+    return { geo: x, price: p, labour: l, electricity: e, electricityEurKwh: of(elec, x).map(toPoint) };
+  };
+  const table = ALL_GEOS.map((x) => {
+    const s = build(x);
+    const years = s.price.filter((p) => p.value !== null && s.labour.some((l) => l.period === p.period && l.value !== null)).map((p) => p.period);
+    const year = years.at(-1) ?? null;
+    const at = (arr: { period: string; value: number | null }[]) => (year ? (arr.find((v) => v.period === year)?.value ?? null) : null);
+    const pr = at(s.price);
+    const lb = at(s.labour);
+    return { geo: x, year, price: pr, labour: lb, electricity: at(s.electricity), pressure: pr !== null && lb !== null ? lb - pr : null };
+  }).filter((t) => t.year);
+  return { price, lci, build, table, electricity: elec };
+}
+
+/** Risk factors: direction +1 = higher value is riskier. Weights sum to 100. */
+export const RISK_FACTORS = [
+  { key: 'deathRate', label: 'Доля закрытий', dir: 1, weight: 20 },
+  { key: 's3', label: 'Выживаемость 3 года', dir: -1, weight: 20 },
+  { key: 'margin', label: 'Маржа', dir: -1, weight: 15 },
+  { key: 'bkrYoY', label: 'Банкротства, г/г', dir: 1, weight: 15 },
+  { key: 'netRate', label: 'Чистый баланс', dir: -1, weight: 10 },
+  { key: 'pressure', label: 'Давление на маржу', dir: 1, weight: 10 },
+  { key: 'volatility', label: 'Волатильность реального роста', dir: 1, weight: 10 },
+] as const;
+const MIN_PEERS = 4;
+const MIN_COVERAGE = 60;
+
+export async function riskData(pool: Pool, snapshotId: string, nace: string, period: string) {
+  const [facts, vol, pulse, costs] = await Promise.all([
+    pool.query<{ geo: string; deathRate: number | null; s3: number | null; margin: number | null; netRate: number | null }>(
+      `SELECT geo, death_rate::float8 AS "deathRate", s3::float8 AS s3, margin::float8 AS margin, net_rate::float8 AS "netRate" FROM ${marketSource(period)} WHERE nace = $2`,
+      [snapshotId, nace],
+    ),
+    pool.query<{ geo: string; volatility: number | null; n: number }>(
+      `SELECT geo, stddev_samp(real_growth)::float8 AS volatility, count(real_growth)::int AS n FROM market_facts
+       WHERE snapshot_id = $1 AND nace = $2 AND period ~ '^[0-9]{4}$' AND real_growth IS NOT NULL GROUP BY geo`,
+      [snapshotId, nace],
+    ),
+    pulseData(pool, snapshotId, nace),
+    costsData(pool, snapshotId, nace),
+  ]);
+  const raw = new Map<string, Record<string, number | null>>();
+  for (const g of ALL_GEOS) raw.set(g, {});
+  for (const f of facts.rows) Object.assign(raw.get(f.geo) ?? {}, { deathRate: f.deathRate, s3: f.s3, margin: f.margin, netRate: f.netRate });
+  for (const v of vol.rows) if (v.n >= 3) Object.assign(raw.get(v.geo) ?? {}, { volatility: v.volatility });
+  for (const t of pulse.table) Object.assign(raw.get(t.geo) ?? {}, { bkrYoY: t.bkrYoY });
+  for (const t of costs.table) Object.assign(raw.get(t.geo) ?? {}, { pressure: t.pressure });
+  const countries = ALL_GEOS.filter((g) => g !== EU_AGGREGATE);
+  // Risk percentile: share of countries that are less risky on this factor (ties count half). EU is placed on the country scale.
+  const pct = (key: string, dir: number, v: number) => {
+    const peers = countries.map((g) => raw.get(g)![key]).filter((x): x is number => x !== null && x !== undefined);
+    if (peers.length < MIN_PEERS) return null;
+    const risk = (x: number) => dir * x;
+    const less = peers.filter((x) => risk(x) < risk(v)).length;
+    const ties = peers.filter((x) => risk(x) === risk(v)).length;
+    return (100 * (less + 0.5 * Math.max(0, ties - 1))) / Math.max(1, peers.length - 1);
+  };
+  const rows = ALL_GEOS.map((geo) => {
+    const r = raw.get(geo)!;
+    const factors = RISK_FACTORS.map((f) => {
+      const value = r[f.key] ?? null;
+      return { key: f.key, value, percentile: value === null ? null : pct(f.key, f.dir, value), weight: f.weight };
+    });
+    const used = factors.filter((f) => f.percentile !== null);
+    const coverage = used.reduce((s, f) => s + f.weight, 0);
+    const score = coverage >= MIN_COVERAGE ? used.reduce((s, f) => s + f.weight * f.percentile!, 0) / coverage : null;
+    const level = score === null ? null : score < 35 ? 'low' : score > 65 ? 'high' : 'medium';
+    return { geo, score, level, coverage, factors };
+  });
+  return { rows, pulseGroup: pulse.group, priceIndex: costs.price };
+}
+
 export function insightRoutes({ pool }: Deps) {
   const r = newRouter();
 
@@ -73,27 +181,12 @@ export function insightRoutes({ pool }: Deps) {
       const geo = parseGeo(q.geo, cat);
       const nace = parseNace(q.nace, cat);
       const geos = comparisonGeos({ geo, compare: parseCompare(q.compare, cat) });
-      const g = rbGroup(nace);
-      const kinds = ['pulse.registrations:SCA', 'pulse.registrations:NSA', 'pulse.bankruptcies:SCA', 'pulse.bankruptcies:NSA'];
-      const recs = await loadPoints(pool, cat.snapshotId, { kinds, geos: ALL_GEOS, codes: [g.code] });
-      const pick = (geoCode: string, metric: string, pref: string[]) => {
-        for (const a of pref) {
-          const pts = recs.filter((p) => p.geo === geoCode && p.kind === `${metric}:${a}`);
-          if (pts.some((p) => p.value !== null)) return { adjustment: a, points: pts };
-        }
-        return { adjustment: null, points: [] as PointRec[] };
-      };
+      const { group: g, pick, table } = await pulseData(pool, cat.snapshotId, nace);
       const series = geos.map((x) => {
         const reg = pick(x, 'pulse.registrations', ['SCA', 'NSA']);
         const bkr = pick(x, 'pulse.bankruptcies', ['SCA', 'NSA']);
         return { geo: x, registrations: { adjustment: reg.adjustment, points: reg.points.map(toPoint) }, bankruptcies: { adjustment: bkr.adjustment, points: bkr.points.map(toPoint) } };
       });
-      // Year-on-year change of the same quarter: unadjusted data is the right basis (seasonally adjusted as fallback).
-      const table = ALL_GEOS.map((x) => {
-        const reg = yoy(pick(x, 'pulse.registrations', ['NSA', 'SCA']).points, 4);
-        const bkr = yoy(pick(x, 'pulse.bankruptcies', ['NSA', 'SCA']).points, 4);
-        return { geo: x, period: reg.period ?? bkr.period, regYoY: reg.value, bkrYoY: bkr.value };
-      }).filter((t) => t.period);
       return c.json({ snapshotId: cat.snapshotId, geo, nace, group: g, base: '2021=100', dataset: 'sts_rb_q', series, table }, 200);
     },
   );
@@ -106,30 +199,7 @@ export function insightRoutes({ pool }: Deps) {
       const geo = parseGeo(q.geo, cat);
       const nace = parseNace(q.nace, cat);
       const geos = comparisonGeos({ geo, compare: parseCompare(q.compare, cat) });
-      const price = priceIndexFor(nace);
-      const lci = lciCode(nace);
-      const [prices, labour, elec] = await Promise.all([
-        loadPoints(pool, cat.snapshotId, { kinds: ['price.hicp'], geos: ALL_GEOS, codes: [price.code] }),
-        loadPoints(pool, cat.snapshotId, { kinds: ['cost.labour_index'], geos: ALL_GEOS, codes: [lci] }),
-        loadPoints(pool, cat.snapshotId, { kinds: ['cost.electricity'], geos: ALL_GEOS, codes: ['MWH20-499'] }),
-      ]);
-      const of = (recs: PointRec[], x: string) => recs.filter((p) => p.geo === x);
-      const build = (x: string) => {
-        const p = rebase(of(prices, x).map((r) => ({ period: r.period, value: r.value })));
-        const l = rebase(of(labour, x).map((r) => ({ period: r.period, value: r.value })));
-        const eAnnual = annualFromSemesters(of(elec, x));
-        const e = rebase(eAnnual);
-        return { geo: x, price: p, labour: l, electricity: e, electricityEurKwh: of(elec, x).map(toPoint) };
-      };
-      const table = ALL_GEOS.map((x) => {
-        const s = build(x);
-        const years = s.price.filter((p) => p.value !== null && s.labour.some((l) => l.period === p.period && l.value !== null)).map((p) => p.period);
-        const year = years.at(-1) ?? null;
-        const at = (arr: { period: string; value: number | null }[]) => (year ? (arr.find((v) => v.period === year)?.value ?? null) : null);
-        const pr = at(s.price);
-        const lb = at(s.labour);
-        return { geo: x, year, price: pr, labour: lb, electricity: at(s.electricity), pressure: pr !== null && lb !== null ? lb - pr : null };
-      }).filter((t) => t.year);
+      const { price, lci, build, table } = await costsData(pool, cat.snapshotId, nace);
       return c.json(
         {
           snapshotId: cat.snapshotId,
@@ -272,6 +342,110 @@ export function insightRoutes({ pool }: Deps) {
         },
         200,
       );
+    },
+  );
+  r.openapi(
+    createRoute({ method: 'get', path: '/cost-structure', tags: ['Рынки'], summary: 'Структура затрат отрасли: доли персонала, прибыли и закупок в обороте (SBS)', request: { query: ScopeQuery }, responses: jsonOk(SnapshotLoose) }),
+    async (c) => {
+      const q = c.req.valid('query');
+      const cat = await getCatalog(pool);
+      const nace = parseNace(q.nace, cat);
+      const period = parsePeriod(q.period);
+      const res = await pool.query<{ geo: string; t: number | null; sc: number | null; gos: number | null; va: number | null; emp: number | null; ent: number | null; pce: number | null; lp: number | null }>(
+        `SELECT geo, turnover_eur::float8 AS t, staff_cost_eur::float8 AS sc, gos_eur::float8 AS gos, value_added_eur::float8 AS va,
+                employed::float8 AS emp, sbs_enterprises::float8 AS ent, personnel_cost_per_employee::float8 AS pce, labour_productivity::float8 AS lp
+         FROM ${marketSource(period)} WHERE nace = $2`,
+        [cat.snapshotId, nace],
+      );
+      const share = (x: number | null, t: number | null) => (x !== null && t ? (100 * x) / t : null);
+      const rows = res.rows.map((r) => ({
+        geo: r.geo,
+        staffShare: share(r.sc, r.t),
+        gosShare: share(r.gos, r.t),
+        vaShare: share(r.va, r.t),
+        purchasesShare: r.va !== null && r.t ? 100 - (100 * r.va) / r.t : null,
+        empPerFirm: r.emp !== null && r.ent ? r.emp / r.ent : null,
+        costPerEmployee: r.pce,
+        productivity: r.lp,
+        staffToVa: share(r.sc, r.va),
+      }));
+      return c.json(
+        {
+          snapshotId: cat.snapshotId,
+          nace,
+          period,
+          rows,
+          note: 'Доли от чистого оборота (SBS). Добавленная стоимость = персонал + валовая прибыль (GOS). Закупки и внешние услуги ≈ оборот − добавленная стоимость — оценка: включает изменение запасов.',
+        },
+        200,
+      );
+    },
+  );
+
+  r.openapi(
+    createRoute({ method: 'get', path: '/risk', tags: ['Рынки'], summary: 'Рейтинг риска отрасли по странам: перцентили закрытий, выживаемости, маржи, банкротств, издержек и волатильности', request: { query: ScopeQuery }, responses: jsonOk(SnapshotLoose) }),
+    async (c) => {
+      const q = c.req.valid('query');
+      const cat = await getCatalog(pool);
+      const nace = parseNace(q.nace, cat);
+      const period = parsePeriod(q.period);
+      const d = await riskData(pool, cat.snapshotId, nace, period);
+      return c.json(
+        {
+          snapshotId: cat.snapshotId,
+          nace,
+          period,
+          factors: RISK_FACTORS.map((f) => ({ ...f })),
+          minCoverage: MIN_COVERAGE,
+          pulseGroup: d.pulseGroup,
+          rows: d.rows,
+          note: 'Риск 0–100: взвешенный перцентиль страны среди стран каталога по каждому фактору (100 — самый рискованный). Нет оценки, если факторы покрывают меньше 60% веса. Низкий < 35, высокий > 65.',
+        },
+        200,
+      );
+    },
+  );
+
+  r.openapi(
+    createRoute({ method: 'get', path: '/country-start', tags: ['Среда'], summary: 'Стартовая среда страны: демография бизнеса всей экономики, банкротства, электроэнергия, минимальная зарплата, уровень цен', request: { query: ScopeQuery }, responses: jsonOk(SnapshotLoose) }),
+    async (c) => {
+      const q = c.req.valid('query');
+      const cat = await getCatalog(pool);
+      const geo = parseGeo(q.geo, cat);
+      const period = parsePeriod(q.period);
+      const WHOLE = 'B-S_X_O_S94';
+      const [facts, pulse, pts] = await Promise.all([
+        pool.query<{ geo: string; birthRate: number | null; deathRate: number | null; netRate: number | null; s3: number | null; density: number | null; active: number | null }>(
+          `SELECT geo, birth_rate::float8 AS "birthRate", death_rate::float8 AS "deathRate", net_rate::float8 AS "netRate", s3::float8 AS s3, density::float8 AS density, active::float8 AS active
+           FROM ${marketSource(period)} WHERE nace = $2 AND geo = ANY($3)`,
+          [cat.snapshotId, WHOLE, [geo, EU_AGGREGATE]],
+        ),
+        pulseData(pool, cat.snapshotId, WHOLE),
+        loadPoints(pool, cat.snapshotId, { kinds: ['cost.electricity', 'lab.min_wage', 'ppp.pli'], geos: [geo, EU_AGGREGATE], codes: ['MWH20-499', 'EUR', 'A01'] }),
+      ]);
+      const latest = (g: string, kind: string) => {
+        const p = pts.filter((x) => x.geo === g && x.kind === kind && x.value !== null).sort((a, b) => a.period.localeCompare(b.period)).at(-1);
+        return p ? { value: p.value, period: p.period } : { value: null, period: null };
+      };
+      const side = (g: string) => {
+        const f = facts.rows.find((r) => r.geo === g);
+        const p = pulse.table.find((t) => t.geo === g);
+        return {
+          birthRate: f?.birthRate ?? null,
+          deathRate: f?.deathRate ?? null,
+          netRate: f?.netRate ?? null,
+          s3: f?.s3 ?? null,
+          density: f?.density ?? null,
+          active: f?.active ?? null,
+          regYoY: p?.regYoY ?? null,
+          bkrYoY: p?.bkrYoY ?? null,
+          pulsePeriod: p?.period ?? null,
+          electricity: latest(g, 'cost.electricity'),
+          minWage: latest(g, 'lab.min_wage'),
+          pli: latest(g, 'ppp.pli'),
+        };
+      };
+      return c.json({ snapshotId: cat.snapshotId, geo, period, nace: WHOLE, country: side(geo), eu: side(EU_AGGREGATE) }, 200);
     },
   );
   return r;

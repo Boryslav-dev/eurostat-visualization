@@ -58,6 +58,7 @@ export const METRIC_DEFS: MetricDef[] = [
   { code: 'price.hicp', unit: 'index', description: 'HICP annual average index by COICOP, prc_hicp_aind', min: 0 },
   { code: 'cost.labour_index', unit: 'index', description: 'Labour cost index (total labour cost, 2020=100), lc_lci_r2_a', min: 0 },
   { code: 'cost.electricity', unit: 'eur_per_kwh', description: 'Electricity price, non-household band IB, excl. VAT, nrg_pc_205', min: 0 },
+  { code: 'lab.min_wage', unit: 'eur_per_month', description: 'Statutory monthly minimum wage, EUR, earn_mw_cur', min: 0 },
   { code: 'ppp.pli', unit: 'index', description: 'Price level index (EU27_2020=100), prc_ppp_ind', min: 0 },
   { code: 'ppp.volume_pc', unit: 'index', description: 'Volume index per capita in PPS (EU27_2020=100), prc_ppp_ind', min: 0 },
   { code: 'tour.nights', unit: 'nights', description: 'Nights spent at tourist accommodation, monthly, tour_occ_nim', min: 0 },

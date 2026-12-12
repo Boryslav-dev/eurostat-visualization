@@ -1,5 +1,7 @@
 import { EU_AGGREGATE } from '@atlas/domain';
-import { useCosts, useMarketSize, useMeta, usePulse, useSummary, useTourism } from '../api/hooks.ts';
+import { useCosts, useCostStructure, useCountryStart, useMarketSize, useMeta, usePulse, useRisk, useSummary, useTourism } from '../api/hooks.ts';
+import { RISK_UNIT, RiskBadge, riskFactorRows } from './costRisk.tsx';
+import { LegalCard, StartEnvTable } from './startBusiness.tsx';
 import type { MV } from '../api/types.ts';
 import { countryName, naceName, periodLabel } from '../components/ui.tsx';
 import { Num, UNIT_LABEL, Value } from '../lib/format.tsx';
@@ -36,7 +38,10 @@ export function ProfilePage() {
   const costs = useCosts(scope);
   const size = useMarketSize(scope);
   const tour = useTourism(scope);
-  const loading = [summary, pulse, costs, size, tour].some((q) => q.isLoading);
+  const risk = useRisk(scope);
+  const struct = useCostStructure(scope);
+  const start = useCountryStart(scope);
+  const loading = [summary, pulse, costs, size, tour, risk, struct, start].some((q) => q.isLoading);
 
   const p = summary.data?.primary.metrics ?? {};
   const e = summary.data?.eu?.metrics ?? {};
@@ -48,6 +53,9 @@ export function ProfilePage() {
   const msEu = size.data?.rows.find((r) => r.geo === EU_AGGREGATE);
   const tr = tour.data?.table.find((t) => t.geo === scope.geo);
   const trEu = tour.data?.table.find((t) => t.geo === EU_AGGREGATE);
+  const rk = risk.data?.rows.find((r) => r.geo === scope.geo);
+  const st = struct.data?.rows.find((r) => r.geo === scope.geo);
+  const stEu = struct.data?.rows.find((r) => r.geo === EU_AGGREGATE);
   const others = [scope.geo, ...scope.compare];
   const otherRows = [summary.data?.primary, ...(summary.data?.compare ?? [])].filter((r): r is NonNullable<typeof r> => !!r && others.includes(r.geo));
   const label = (k: string) => meta?.metrics.find((m) => m.key === k);
@@ -132,6 +140,34 @@ export function ProfilePage() {
         </div>
       </div>
 
+      <div className="pf-grid">
+        <Block title="Риск и структура затрат" sub={rk ? `Рейтинг риска среди стран каталога, ${periodLabel(scope.period)}` : undefined}>
+          <table className="pf-table">
+            <tbody>
+              <Pair label="Рейтинг риска, 0–100"><RiskBadge row={rk} /></Pair>
+              {risk.data &&
+                riskFactorRows(risk.data, scope.geo).map((f) => (
+                  <Pair key={f.key} label={`${f.label}${f.percentile !== null ? ` · перц. ${Math.round(f.percentile)}` : ''}`}>
+                    <Num v={f.value} unit={RISK_UNIT[f.key] ?? 'percent'} />
+                  </Pair>
+                ))}
+              <Pair label="Закупки, % оборота (оценка)" eu={<Num v={stEu?.purchasesShare} unit="percent" />}><Num v={st?.purchasesShare} unit="percent" /></Pair>
+              <Pair label="Персонал, % оборота" eu={<Num v={stEu?.staffShare} unit="percent" />}><Num v={st?.staffShare} unit="percent" /></Pair>
+              <Pair label="Валовая прибыль, % оборота" eu={<Num v={stEu?.gosShare} unit="percent" />}><Num v={st?.gosShare} unit="percent" /></Pair>
+              <Pair label="Затраты на наёмного, €/год" eu={<Num v={stEu?.costPerEmployee} unit="eur" />}><Num v={st?.costPerEmployee} unit="eur" /></Pair>
+            </tbody>
+          </table>
+        </Block>
+        <div className="pf-col">
+          <Block title="Открытие бизнеса">
+            {scope.geo !== EU_AGGREGATE && <LegalCard geo={scope.geo} />}
+          </Block>
+          <Block title="Стартовая среда" sub="Вся рыночная экономика">
+            {start.data && <StartEnvTable c={start.data.country} eu={start.data.eu} period={start.data.period} geo={start.data.geo} />}
+          </Block>
+        </div>
+      </div>
+
       {otherRows.length > 1 && (
         <Block title="Страны сравнения">
           <table className="pf-table pf-wide">
@@ -160,7 +196,7 @@ export function ProfilePage() {
       )}
 
       <footer className="pf-foot">
-        Зелёный — лучше, красный — хуже; стрелка — выше или ниже нуля / ЕС-27 (динамика — относительно нуля, уровни — относительно ЕС-27; в пределах нормы без цвета). «н/д» — нет данных у источника, значения не подставляются. Источник: Eurostat (CC BY 4.0, © European Union): bd_size, sbs_ovw_act, sts_*, sts_rb_q, prc_hicp_aind, lc_lci_r2_a, nrg_pc_205, prc_ppp_ind, tour_occ_nim. Статистика — средние по стране и отрасли, не прогноз для конкретного бизнеса.
+        Зелёный — лучше, красный — хуже; стрелка — выше или ниже нуля / ЕС-27 (динамика — относительно нуля, уровни — относительно ЕС-27; в пределах нормы без цвета). «н/д» — нет данных у источника, значения не подставляются. Источник: Eurostat (CC BY 4.0, © European Union): bd_size, sbs_ovw_act, sts_*, sts_rb_q, prc_hicp_aind, lc_lci_r2_a, nrg_pc_205, prc_ppp_ind, tour_occ_nim, earn_mw_cur. Статистика — средние по стране и отрасли, не прогноз для конкретного бизнеса.
         <br />
         {typeof window !== 'undefined' ? window.location.href : ''}
       </footer>

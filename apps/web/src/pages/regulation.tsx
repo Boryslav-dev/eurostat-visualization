@@ -6,6 +6,7 @@ import { countryName, ScreenFilters, Section, SelectField, States } from '../com
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { linesOption, PageHead } from './common.tsx';
+import { StartSections } from './startBusiness.tsx';
 
 const EIB: Record<string, string> = {
   business: 'Регулирование бизнеса',
@@ -36,7 +37,8 @@ export function RegulationPage() {
 
   return (
     <>
-      <PageHead title="Налоги и труд">Ставки налогов, стоимость часа труда и препятствия для инвестиций по опросу EIB. У каждого блока своя дата.</PageHead>
+      <PageHead title="Открытие бизнеса">Как зарегистрировать компанию, стартовая среда, налоги, стоимость труда и препятствия для инвестиций по опросу EIB. У каждого блока своя дата.</PageHead>
+      <StartSections />
       <ScreenFilters>
         <h2>Фильтры экрана</h2>
         <SelectField id="rg-wave" label="Волна опроса EIBIS" value={f.wave} onChange={(wave) => setF({ wave })} options={(q.data?.eib.availableWaves.length ? q.data.eib.availableWaves : ['2024', '2025', '2026']).map((w) => ({ value: w, label: w }))} />

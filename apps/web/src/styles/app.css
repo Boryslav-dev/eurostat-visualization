@@ -149,7 +149,7 @@ textarea {
 .tab-group {
   display: flex;
   flex-direction: column;
-  padding: 6px 14px 0;
+  padding: 6px 10px 0;
 }
 .tab-group + .tab-group {
   border-left: 1px solid var(--line);
@@ -174,7 +174,7 @@ textarea {
 .tab {
   display: flex;
   align-items: center;
-  padding: 6px 10px 9px;
+  padding: 6px 8px 9px;
   border-bottom: 2px solid transparent;
   color: var(--text-2);
   text-decoration: none;
@@ -1316,3 +1316,17 @@ table.dt {
     print-color-adjust: exact;
   }
 }
+
+/* risk */
+.risk-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.risk-head .kpi-value .xs { font-size: 13px; font-weight: 500; }
+.pbar { display: inline-flex; align-items: center; gap: 8px; min-width: 140px; }
+.pbar-track { flex: 1; height: 6px; background: #eef1f5; border-radius: 3px; overflow: hidden; }
+.pbar-fill { display: block; height: 100%; border-radius: 3px; }
+.dt.plain { width: 100%; border-collapse: collapse; }
+.dt.plain th, .dt.plain td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.dt.plain th.r, .dt.plain td.r { text-align: right; }
+.dt.plain th { font-weight: 500; color: var(--muted); font-size: 12px; }
+.kv { display: grid; grid-template-columns: minmax(160px, 40%) 1fr; gap: 8px 16px; margin: 0; }
+.kv dt { color: var(--text-2); font-size: 13px; }
+.kv dd { margin: 0; font-weight: 500; }

@@ -6,6 +6,7 @@ import '@fontsource-variable/inter';
 import './styles/tokens.css';
 import './styles/app.css';
 import { Shell } from './app/Shell.tsx';
+import { FinderPage } from './pages/finder.tsx';
 import { OverviewPage } from './pages/overview.tsx';
 import { ComparePage } from './pages/compare.tsx';
 import { ScreenerPage } from './pages/screener.tsx';
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
       { path: 'compare', element: <ComparePage /> },
       { path: 'screener', element: <ScreenerPage /> },
       { path: 'regions', element: <RegionsPage /> },
+      { path: 'finder', element: <FinderPage /> },
       { path: 'pulse', element: <PulsePage /> },
       { path: 'demand', element: <DemandPage /> },
       { path: 'costs', element: <CostsPage /> },

@@ -198,6 +198,13 @@ export const FAMILIES: Record<string, FamilySpec> = {
       return { ...nonCls, metric: 'tour.region', unit: r.coords.unit === 'NR' ? 'nights' : 'per_1000', value: r.value, geo: g, freq: 'A', period: r.coords.time!, dims: { code: r.coords.unit! } };
     },
   },
+  labour: {
+    required: {},
+    requests: ({ geos, sinceYear }): FamilyRequest[] => [
+      { dataset: 'earn_mw_cur', label: 'earn_mw_cur', params: { geo: geos.filter((g) => g !== EU_AGGREGATE).map(toEurostatGeo), currency: 'EUR', sinceTimePeriod: `${sinceYear}-S1` } },
+    ],
+    map: (r) => ({ ...nonCls, metric: 'lab.min_wage', unit: 'eur_per_month', value: r.value, geo: fromEurostatGeo(r.coords.geo!), freq: 'S', period: r.coords.time!, dims: { code: 'EUR' } }),
+  },
   regions: {
     required: {},
     requests: ({ geos, sinceYear, regionsByCountry }): FamilyRequest[] =>
@@ -216,7 +223,7 @@ export const FAMILIES: Record<string, FamilySpec> = {
   },
 };
 
-export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism'];
+export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism', 'labour'];
 export const ALL_FAMILIES = Object.keys(FAMILIES);
 export const DEFAULT_GEOS = GEOS;
 export { years };

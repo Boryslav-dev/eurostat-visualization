@@ -7,6 +7,7 @@ import { countryName, naceName, periodLabel, ScreenFilters, Section, SelectField
 import { fmtValue, Value } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
+import { CostStructureSection, RiskSection } from './costRisk.tsx';
 import { barsOption, linesOption, metricOptions, PageHead, seriesNote, withUnit } from './common.tsx';
 
 const EUROPE: [[number, number], [number, number]] = [[-11, 71], [34, 35]];
@@ -125,6 +126,8 @@ export function OverviewPage() {
           </States>
         </Section>
       </div>
+      <RiskSection />
+      <CostStructureSection />
     </>
   );
 }

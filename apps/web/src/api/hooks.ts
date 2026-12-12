@@ -3,6 +3,9 @@ import type { ScenarioParams } from '@atlas/domain';
 import type { Scope } from '../state/scope.ts';
 import { api, qs, type Params } from './client.ts';
 import type {
+  CostStructure,
+  CountryStart,
+  Risk,
   Costs,
   MarketSize,
   Pulse,
@@ -48,6 +51,9 @@ const scopeParams = (s: Scope) => ({ geo: s.geo, nace: s.nace, period: s.period,
 export const usePulse = (s: Scope) => useGet<Pulse>('/pulse', { ...scopeParams(s), period: undefined });
 export const useCosts = (s: Scope) => useGet<Costs>('/costs', { ...scopeParams(s), period: undefined });
 export const useMarketSize = (s: Scope) => useGet<MarketSize>('/market-size', { nace: s.nace, period: s.period });
+export const useCostStructure = (s: Scope) => useGet<CostStructure>('/cost-structure', { nace: s.nace, period: s.period });
+export const useRisk = (s: Scope) => useGet<Risk>('/risk', { nace: s.nace, period: s.period });
+export const useCountryStart = (s: Scope) => useGet<CountryStart>('/country-start', { geo: s.geo, period: s.period });
 export const useTourism = (s: Scope) => useGet<Tourism>('/tourism', { geo: s.geo, compare: s.compare.join(',') });
 export const useMeta = () => useGet<Meta>('/meta', {}, { staleTime: 30 * 60_000 });
 export const useSummary = (s: Scope) => useGet<Summary>('/markets/summary', scopeParams(s));
