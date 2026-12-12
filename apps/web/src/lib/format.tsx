@@ -46,7 +46,8 @@ export function fmtValue(v: number | null | undefined, unit: Unit | string): str
       return fmtEur(v, 2);
     case 'per_1000':
     case 'index':
-      return fmtNum(v, 1);
+      // Small non-zero values must not round to "0,0" (that reads as a real zero).
+      return fmtNum(v, v !== 0 && Math.abs(v) < 0.1 ? 3 : v !== 0 && Math.abs(v) < 1 ? 2 : 1);
     default:
       return fmtNum(v, 0);
   }

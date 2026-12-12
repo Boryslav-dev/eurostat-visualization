@@ -652,7 +652,20 @@ table.dt {
   padding: 7px 10px;
   border-bottom: 1px solid var(--line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+}
+/* Multi-line headers sit on the baseline next to single-line ones */
+.dt thead th {
+  vertical-align: bottom;
+}
+/* Numbers never break across lines; the label column wraps instead */
+.dt td.r,
+.dt td.num {
+  white-space: nowrap;
+}
+.dt th.r button {
+  justify-content: flex-end;
+  text-align: right;
 }
 .dt thead th {
   position: sticky;

@@ -14,7 +14,9 @@ import { PageHead } from './common.tsx';
 
 type Weights = Record<string, number>;
 const BALANCED: Weights = Object.fromEntries(SCORE_COMPONENTS.map((s) => [s.key, s.weight]));
-const LABEL: Record<string, string> = { realGrowth: 'Реальный рост', margin: 'Маржа', s3: 'Выживаемость 3 года', density: 'Плотность (ниже — лучше)', turnPc: 'Оборот на жителя', netRate: 'Чистый баланс', businessBarrier: 'Барьер регулирования (ниже — лучше)' };
+const LABEL: Record<string, string> = { realGrowth: 'Реальный рост', margin: 'Маржа', s3: 'Выживаемость 3 года', density: 'Плотность', turnPc: 'Оборот на жителя', netRate: 'Чистый баланс', businessBarrier: 'Барьер регулирования' };
+const LOWER_BETTER = new Set(['density', 'businessBarrier']);
+const labelOf = (k: string) => (LABEL[k] ?? k) + (LOWER_BETTER.has(k) ? ' (ниже — лучше)' : '');
 const W_PARAMS = Object.fromEntries(SCORE_COMPONENTS.map((s) => [`w_${s.key}`, s.weight]));
 
 export function ScreenerPage() {
@@ -116,7 +118,7 @@ export function ScreenerPage() {
           options={[{ value: '', label: 'Выбрать…' }, { value: 'balanced', label: 'Сбалансированный v1' }, ...presets.map((p) => ({ value: `${p.name}@${p.version}`, label: `${p.name} v${p.version}` }))]}
         />
         {SCORE_COMPONENTS.map((s) => (
-          <Slider key={s.key} label={LABEL[s.key] ?? s.key} value={weights[s.key]!} max={50} onChange={(v) => setWeights({ ...weights, [s.key]: v })} />
+          <Slider key={s.key} label={labelOf(s.key)} value={weights[s.key]!} max={50} onChange={(v) => setWeights({ ...weights, [s.key]: v })} />
         ))}
         <div className="xs muted">Сумма весов: {wSum} (нормируется автоматически)</div>
         <button
@@ -189,7 +191,7 @@ export function ScreenerPage() {
                     const m = meta?.metrics.find((x) => x.key === b.key);
                     return (
                       <tr key={b.key}>
-                        <td>{LABEL[b.key] ?? b.key}</td>
+                        <td>{LABEL[b.key] ?? b.key}{LOWER_BETTER.has(b.key) && <div className="xs faint">ниже — лучше</div>}</td>
                         <td className="r"><Value mv={open.metrics[b.key] ?? (m ? { value: b.value, unit: m.unit, quality: 'published', flags: [], reason: b.reason as never, period: '', provenance: null } : undefined)} /></td>
                         <td className="r num">{b.percentile === null ? <span className="na" title={b.peers < 4 ? 'меньше 4 стран с данными' : 'нет значения'}>н/д</span> : fmtNum(b.percentile, 0)}</td>
                         <td className="r num">{b.weight}</td>
