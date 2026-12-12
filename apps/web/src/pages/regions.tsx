@@ -42,7 +42,7 @@ export function RegionsPage() {
   const rows = useMemo(() => {
     const needle = f.q.trim().toLowerCase();
     const list = (q.data?.rows ?? []).filter((r) => !needle || r.nuts.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle));
-    const val = (r: RegionRow) => (sort.key === 'name' ? r.name : r.metrics[f.metric]?.value ?? null);
+    const val = (r: RegionRow) => (sort.key === 'name' ? r.name : r.metrics[sort.key === 'value' ? f.metric : sort.key]?.value ?? null);
     return [...list].sort((a, b) => {
       const va = val(a);
       const vb = val(b);
@@ -57,7 +57,7 @@ export function RegionsPage() {
   const columns: Column<RegionRow>[] = [
     { key: 'name', header: 'Регион (NUTS 3)', sortable: true, cell: (r) => (<><span className="faint xs">{r.nuts}</span> {r.name}</>) },
     { key: 'value', header: colHeader(m.label, m.unit), hint: GLOSSARY[f.metric], align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[f.metric]} metric={f.metric} bench={regionRef(f.metric)} refLabel="медианы регионов" /> },
-    ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: (() => { const x = RMETRICS.find((y) => y.key === k)!; return colHeader(x.label, x.unit); })(), hint: GLOSSARY[k], align: 'r', cell: (r) => <Value mv={r.metrics[k]} metric={k} bench={regionRef(k)} refLabel="медианы регионов" /> }))),
+    ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: (() => { const x = RMETRICS.find((y) => y.key === k)!; return colHeader(x.label, x.unit); })(), hint: GLOSSARY[k], align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} bench={regionRef(k)} refLabel="медианы регионов" /> }))),
   ];
 
   const downloadCsv = () => {

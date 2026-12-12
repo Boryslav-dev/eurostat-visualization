@@ -36,6 +36,7 @@ export function ScreenerPage() {
     coverage: DEFAULT_MIN_INDEX_COVERAGE_PCT,
     strict: false as boolean,
     sort: 'score' as string,
+    dir: 'desc' as 'asc' | 'desc',
     page: 0,
     ...W_PARAMS,
   });
@@ -62,6 +63,7 @@ export function ScreenerPage() {
       densityBelowEu: f.densityBelowEu || undefined,
     },
     sort: f.sort,
+    dir: f.dir,
     page: f.page,
     pageSize,
   });
@@ -71,7 +73,7 @@ export function ScreenerPage() {
   const setWeights = (w: Weights) => set(Object.fromEntries(Object.entries(w).map(([k, v]) => [`w_${k}`, v])) as Partial<typeof f>);
 
   const columns: Column<OpportunityRow>[] = [
-    { key: 'nace', header: 'Отрасль', sticky: true, cell: (r) => (<><span className="faint xs">{r.nace}</span> {r.nameRu}</>) },
+    { key: 'nace', header: 'Отрасль', sticky: true, sortable: true, cell: (r) => (<><span className="faint xs">{r.nace}</span> {r.nameRu}</>) },
     {
       key: 'score',
       header: 'Индекс',
@@ -87,12 +89,13 @@ export function ScreenerPage() {
           </span>
         ),
     },
-    { key: 'coverage', header: 'Покрытие', hint: GLOSSARY.screenerCoverage, align: 'r', cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
+    { key: 'coverage', header: 'Покрытие', hint: GLOSSARY.screenerCoverage, align: 'r', sortable: true, cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
     {
       key: 'risk',
       header: th('Риск', '0–100'),
       hint: GLOSSARY.risk,
       align: 'r',
+      sortable: true,
       cell: (r) => (risk.isLoading ? <span className="faint">…</span> : <RiskBadge row={riskBy.get(r.nace)} />),
     },
     ...(['margin', 'realGrowth', 's3', 'density', 'netRate', 'turnPc'] as const).map<Column<OpportunityRow>>((k) => {
@@ -163,8 +166,8 @@ export function ScreenerPage() {
                 rows={d.rows}
                 rowKey={(r) => r.nace}
                 sort={f.sort}
-                dir="desc"
-                onSort={(k) => set({ sort: k })}
+                dir={f.dir}
+                onSort={(k) => set({ sort: k, dir: f.sort === k ? (f.dir === 'desc' ? 'asc' : 'desc') : k === 'nace' || k === 'risk' ? 'asc' : 'desc' })}
                 onRowClick={setOpen}
                 selected={open?.nace}
                 maxHeight={620}

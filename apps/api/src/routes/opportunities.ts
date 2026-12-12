@@ -16,6 +16,7 @@ import { marketRow, METRIC_KEYS, type FactRow } from '../metrics.ts';
 import { badRequest } from '../problem.ts';
 import { factsForPeriod } from '../repo/facts.ts';
 import { newRouter, type Deps } from '../router.ts';
+import { riskSectors } from './insights.ts';
 import { jsonOk, SnapshotLoose } from '../schemas.ts';
 import { parseGeo, parsePeriod } from '../scope.ts';
 
@@ -42,7 +43,7 @@ const Body = z
     minCoveragePct: z.number().finite().min(0).max(100).optional(),
     strict: z.boolean().optional().openapi({ description: 'Скрыть отрасли без индекса (покрытие ниже порога)' }),
     filters: Filters.optional(),
-    sort: z.enum(['score', ...METRIC_KEYS] as [string, ...string[]]).optional(),
+    sort: z.enum(['score', 'coverage', 'risk', 'nace', ...METRIC_KEYS] as [string, ...string[]]).optional(),
     dir: z.enum(['asc', 'desc']).optional(),
     page: z.number().int().min(0).max(10_000).optional(),
     pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
@@ -113,8 +114,12 @@ export function opportunityRoutes({ pool }: Deps) {
       rows = rows.filter((x) => passesFilters(x.own, filters) && (!b.strict || x.score !== null));
       const sort = b.sort ?? 'score';
       const dir = b.dir === 'asc' ? 1 : -1;
-      const key = (x: (typeof rows)[number]) => (sort === 'score' ? x.score : toNum(x.own[sort]));
-      rows.sort((a, z2) => {
+      // Risk is not part of the facts row: score it per industry only when the user sorts by it.
+      const riskBy = sort === 'risk' ? new Map((await riskSectors(pool, cat.snapshotId, geo, period)).map((r) => [r.nace, r.score])) : null;
+      const key = (x: (typeof rows)[number]): number | null =>
+        sort === 'score' ? x.score : sort === 'coverage' ? x.coverage : riskBy ? (riskBy.get(x.nace) ?? null) : toNum(x.own[sort]);
+      if (sort === 'nace') rows.sort((a, z2) => a.nace.localeCompare(z2.nace, undefined, { numeric: true }) * dir);
+      else rows.sort((a, z2) => {
         const va = key(a);
         const vb = key(z2);
         if (va === null && vb === null) return a.nace.localeCompare(z2.nace);
