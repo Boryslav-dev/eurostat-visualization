@@ -1,0 +1,47 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import '@fontsource-variable/inter';
+import './styles/tokens.css';
+import './styles/app.css';
+import { Shell } from './app/Shell.tsx';
+import { OverviewPage } from './pages/overview.tsx';
+import { ComparePage } from './pages/compare.tsx';
+import { ScreenerPage } from './pages/screener.tsx';
+import { RegionsPage } from './pages/regions.tsx';
+import { DemandPage } from './pages/demand.tsx';
+import { RegulationPage } from './pages/regulation.tsx';
+import { ModelPage } from './pages/model.tsx';
+import { LocalPage } from './pages/local.tsx';
+import { QualityPage } from './pages/quality.tsx';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <Shell />,
+    children: [
+      { index: true, element: <Navigate to="/overview" replace /> },
+      { path: 'overview', element: <OverviewPage /> },
+      { path: 'compare', element: <ComparePage /> },
+      { path: 'screener', element: <ScreenerPage /> },
+      { path: 'regions', element: <RegionsPage /> },
+      { path: 'demand', element: <DemandPage /> },
+      { path: 'regulation', element: <RegulationPage /> },
+      { path: 'model', element: <ModelPage /> },
+      { path: 'local', element: <LocalPage /> },
+      { path: 'quality', element: <QualityPage /> },
+      { path: '*', element: <Navigate to="/overview" replace /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

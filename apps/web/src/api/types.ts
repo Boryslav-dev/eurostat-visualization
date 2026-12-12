@@ -1,0 +1,219 @@
+import type { MetricValue, ScenarioParams, Unit } from '@atlas/domain';
+
+export type MV = MetricValue & { n?: number };
+export interface MarketRow {
+  geo: string;
+  nace: string;
+  period: string;
+  metrics: Record<string, MV>;
+}
+export interface Point {
+  period: string;
+  value: number | null;
+  flags: string[];
+}
+export interface GeoSeries {
+  geo: string;
+  adjustment: string | null;
+  dataset: string | null;
+  points: Point[];
+}
+
+export interface MetricDef {
+  key: string;
+  unit: Unit;
+  label: string;
+  short: string;
+  group: 'demography' | 'finance' | 'survival' | 'growth' | 'structure' | 'environment';
+  code: string;
+  description: string;
+}
+
+export interface Meta {
+  snapshotId: string;
+  snapshotCreatedAt: string;
+  countries: { code: string; nameRu: string; kind: 'country' | 'eu_aggregate' }[];
+  nace: { code: string; nameRu: string; parent: string | null; isAggregate: boolean; isRegionGroup: boolean; regionGroup: string | null }[];
+  coicop: { code: string; nameRu: string | null }[];
+  regionGroups: { code: string; nameRu: string | null }[];
+  periods: {
+    all: string[];
+    demography: string[];
+    sbs: string[];
+    survival: string[];
+    growth: string[];
+    stsMonthly: { from: string | null; to: string | null };
+    eib: string[];
+    tax: Record<string, string | null>;
+  };
+  latestAvailablePeriod: Record<string, string | null>;
+  metrics: MetricDef[];
+  sources: { code: string; name: string; website: string | null; accessMode: string; licenseNote: string | null }[];
+  constants: {
+    MAX_COMPARE_COUNTRIES: number;
+    SCORE_COMPONENTS: readonly { key: string; weight: number; direction: 'higher' | 'lower' }[];
+    MODEL_DEFAULTS: ScenarioParams;
+    DEFAULT_MIN_INDEX_COVERAGE_PCT: number;
+    MIN_INDEX_PEERS_PER_METRIC: number;
+    INDEX_METHODOLOGY_VERSION: string;
+  };
+}
+
+export interface Summary {
+  snapshotId: string;
+  primary: MarketRow;
+  compare: MarketRow[];
+  eu: MarketRow | null;
+  realIndex: GeoSeries[];
+}
+
+export interface ComparePage {
+  snapshotId: string;
+  rows: MarketRow[];
+  total: number;
+  nextCursor: string | null;
+}
+
+export interface Breakdown {
+  key: string;
+  value: number | null;
+  percentile: number | null;
+  weight: number;
+  peers: number;
+  used: boolean;
+  reason: string | null;
+}
+export interface OpportunityRow {
+  nace: string;
+  nameRu: string;
+  score: number | null;
+  coverage: number;
+  breakdown: Breakdown[];
+  metrics: Record<string, MV>;
+}
+export interface Opportunities {
+  snapshotId: string;
+  total: number;
+  rows: OpportunityRow[];
+  peersPool: { size: number; geos: string[]; excludesEu: boolean };
+  weights: Record<string, number>;
+  minCoveragePct: number;
+  methodologyVersion: string;
+}
+export interface OpportunityQuery {
+  geo: string;
+  period: string;
+  weights?: Record<string, number>;
+  minCoveragePct?: number;
+  strict?: boolean;
+  filters?: Record<string, number | boolean | undefined>;
+  sort?: string;
+  dir?: 'asc' | 'desc';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface RegionRow {
+  nuts: string;
+  name: string;
+  metrics: Record<string, MV>;
+}
+export interface Regions {
+  snapshotId: string;
+  country: string;
+  regionGroup: string | null;
+  regionGroupName: string | null;
+  mappedFrom: string | null;
+  note: string | null;
+  rows: RegionRow[];
+  coverage: { regions: number; withValue: number; pct: number };
+}
+export interface RegionTrend {
+  nuts: string;
+  name: string;
+  points: { period: string; metrics: Record<string, MV> }[];
+}
+export interface Boundaries {
+  type: 'FeatureCollection';
+  version: string | null;
+  attribution: string | null;
+  features: { type: 'Feature'; id: string; properties: { code: string; name: string; version: string }; geometry: unknown }[];
+}
+
+export interface Demand {
+  snapshotId: string;
+  geos: string[];
+  coicop: string;
+  sts: {
+    monthly: GeoSeries[];
+    annual: GeoSeries[];
+    seasonality: { geo: string; adjustment: string | null; years: number[]; months: { month: number; index: number | null; n: number }[] }[];
+    base: string;
+  };
+  consumption: { growth: GeoSeries[]; perCapita: GeoSeries[]; share: { geo: string; points: Point[] }[] };
+  imports: { cpa: string; rows: (GeoSeries & { meta: Record<string, unknown> | null })[] } | null;
+  projection: (GeoSeries & { code: string })[];
+}
+
+export interface TaxCell {
+  value: number | null;
+  asOf: string;
+  dataset: string | null;
+  flags: string[];
+}
+export interface Regulation {
+  snapshotId: string;
+  geos: string[];
+  tax: ({ geo: string } & Record<'cit' | 'citDividend' | 'vat' | 'oecdWedge', TaxCell | null>)[];
+  labour: {
+    section: string;
+    sectionName: string | null;
+    rows: { geo: string; code: string; period: string | null; hourlyTotal: number | null; hourlyNonwage: number | null; nonwageSharePct: number | null; dataset: string | null }[];
+  };
+  eib: { wave: string; availableWaves: string[]; rows: { geo: string; barriers: Record<string, number | null> }[]; note: string };
+  lowWageWedge: { geo: string; points: Point[] }[];
+}
+
+export interface ModelResult {
+  snapshotId: string;
+  result: { unitContribution: number; revenue: number; profit: number; breakEven: number | null; needed: number; free: number };
+  curve: { q: number; profit: number }[];
+  benchmarks: { geo: string; margin: MV; profitAtVolume: number | null; avgMonthlyTurnover: number | null; curve: { q: number; profit: number | null }[] }[];
+  note: string;
+}
+
+export interface Quality {
+  snapshotId: string;
+  snapshotCreatedAt: string;
+  issues: {
+    rows: { id: number; geo: string | null; nace: string | null; metric: string | null; period: string | null; rawValue: string | null; severity: string; reason: string; ruleVersion: string; message: string | null; dataset: string | null }[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+  reasons: { reason: string; severity: string; n: number }[];
+  runs: { id: number; kind: string; source: string | null; status: string; counters: Record<string, unknown>; error: string | null; startedAt: string; finishedAt: string | null }[];
+  releases: { source: string; dataset: string; label: string | null; methodologyUrl: string | null; fetchedAt: string; rowCount: number; status: string; checksum: string }[];
+  snapshots: { id: string; createdAt: string; status: string }[];
+  coverage: { period: string; rows: number; metrics: { key: string; label: string; withValue: number; pct: number }[] };
+}
+
+export interface Integration {
+  provider: string;
+  name: string;
+  status: 'disabled' | 'manual' | 'ready' | 'access_required' | 'quota_exhausted' | 'temporarily_unavailable';
+  mode: string;
+  manualImport: 'trends' | 'keyword_planner' | 'places_list' | null;
+  docsUrl: string;
+  use: string;
+  note: string;
+}
+
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string;
+  code: string;
+  requestId?: string;
+}
