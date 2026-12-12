@@ -9,7 +9,7 @@
     "test:unit": "vitest run --project domain --project connectors --project web",
     "typecheck": "pnpm -r --parallel typecheck",
     "lint": "eslint .",
-    "atlas": "tsx packages/db/src/cli.ts",
+    "atlas": "tsx --env-file-if-exists=.env packages/db/src/cli.ts",
     "dev:api": "pnpm --filter @atlas/api dev",
     "dev:web": "pnpm --filter @atlas/web dev",
     "build": "pnpm --filter @atlas/web build",
