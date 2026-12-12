@@ -1,6 +1,6 @@
-import { useDeferredValue } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { fmtEur, fmtNum, MODEL_DEFAULTS, type ScenarioParams } from '@atlas/domain';
-import { useMeta, useModel } from '../api/hooks.ts';
+import { useCostStructure, useMeta, useModel } from '../api/hooks.ts';
 import { Chart, geoColor } from '../components/Chart.tsx';
 import { countryName, naceName, NumberField, periodLabel, ScreenFilters, Section, States } from '../components/ui.tsx';
 import { reasonText, Value } from '../lib/format.tsx';
@@ -26,6 +26,21 @@ export function ModelPage() {
   const params = useDeferredValue(p);
   const valid = Object.values(params).every((v) => Number.isFinite(v) && v >= 0);
   const q = useModel(scope, params, valid);
+  const cs = useCostStructure(scope);
+  const avg = cs.data?.rows.find((r) => r.geo === scope.geo);
+  const [presetNote, setPresetNote] = useState<string | null>(null);
+  const canPreset = !!avg && avg.turnoverPerFirm !== null && avg.staffCostPerFirm !== null && avg.purchasesShare !== null && p.price > 0;
+  // Average firm of the industry in the country: purchases scale with sales (variable), personnel is fixed; the user's average ticket is kept.
+  const applyAverage = () => {
+    if (!canPreset) return;
+    const volume = Math.max(1, Math.round(avg.turnoverPerFirm! / 12 / p.price));
+    const varcost = Math.round(p.price * avg.purchasesShare!) / 100;
+    const monthly = Math.round(avg.staffCostPerFirm! / 12);
+    setP((prev) => ({ ...prev, volume, varcost, monthly }));
+    setPresetNote(
+      `Подставлена средняя фирма отрасли (${countryName(meta, scope.geo)}, ${periodLabel(scope.period)}): оборот ${fmtEur(avg.turnoverPerFirm! / 12)} в месяц → ${fmtNum(volume)} заказов по ${fmtEur(p.price)}; закупки ${fmtNum(avg.purchasesShare!, 0)}% выручки → ${fmtEur(varcost, 2)} на заказ; персонал ${fmtEur(monthly)} в месяц. Аренда и прочие расходы в статистике входят в закупки — уточните под себя.`,
+    );
+  };
 
   return (
     <>
@@ -37,10 +52,14 @@ export function ModelPage() {
         {FIELDS.map((f) => (
           <NumberField key={f.key} id={`m-${f.key}`} label={f.label} suffix={f.suffix} min={0} value={p[f.key]} onChange={(v) => setP((prev) => ({ ...prev, [f.key]: v ?? 0 }))} />
         ))}
-        <button className="btn ghost" onClick={() => setP({ ...MODEL_DEFAULTS })}>Вернуть значения по умолчанию</button>
+        <button className="btn" onClick={applyAverage} disabled={!canPreset} title={canPreset ? 'Объём, переменные и постоянные расходы — как у средней фирмы отрасли в стране' : 'Нет структуры затрат для этой страны, отрасли и периода'}>
+          Подставить среднюю фирму отрасли
+        </button>
+        <button className="btn ghost" onClick={() => { setP({ ...MODEL_DEFAULTS }); setPresetNote(null); }}>Вернуть значения по умолчанию</button>
         <p className="xs faint" style={{ margin: 0 }}>Параметры хранятся в этом браузере и не меняются при смене страны или отрасли.</p>
       </ScreenFilters>
       {!valid && <div className="banner warn">Значения не могут быть отрицательными.</div>}
+      {presetNote && <div className="banner">{presetNote}</div>}
       <States q={q} height={120}>
         {(d) => {
           const primary = d.benchmarks.find((b) => b.geo === scope.geo) ?? d.benchmarks[0];

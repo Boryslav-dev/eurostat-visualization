@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { COUNTRY_CODES, EU_AGGREGATE } from '@atlas/domain';
 import { getCatalog } from '../context.ts';
 import { loadPoints, toPoint, type PointRec } from '../repo/points.ts';
-import { marketSource } from '../repo/range.ts';
+import { marketSource, parseRange } from '../repo/range.ts';
 import { newRouter, type Deps } from '../router.ts';
 import { jsonOk, ScopeQuery, SnapshotLoose } from '../schemas.ts';
 import { comparisonGeos, parseCompare, parseGeo, parseNace, parsePeriod } from '../scope.ts';
@@ -125,38 +125,87 @@ export const RISK_FACTORS = [
 const MIN_PEERS = 4;
 const MIN_COVERAGE = 60;
 
-export async function riskData(pool: Pool, snapshotId: string, nace: string, period: string) {
-  const [facts, vol, pulse, costs] = await Promise.all([
-    pool.query<{ geo: string; deathRate: number | null; s3: number | null; margin: number | null; netRate: number | null }>(
-      `SELECT geo, death_rate::float8 AS "deathRate", s3::float8 AS s3, margin::float8 AS margin, net_rate::float8 AS "netRate" FROM ${marketSource(period)} WHERE nace = $2`,
-      [snapshotId, nace],
+type FactorValues = Record<string, number | null>;
+type PulseD = Awaited<ReturnType<typeof pulseData>>;
+type CostsD = Awaited<ReturnType<typeof costsData>>;
+const memo = <T>(m: Map<string, Promise<T>>, k: string, f: () => Promise<T>) => {
+  if (!m.has(k)) m.set(k, f());
+  return m.get(k)!;
+};
+
+/** Facts and growth volatility for the risk factors, nace → geo → values. */
+async function loadRiskBase(pool: Pool, snapshotId: string, period: string, naces: string[] | null) {
+  const [facts, vol] = await Promise.all([
+    pool.query<{ nace: string; geo: string; deathRate: number | null; s3: number | null; margin: number | null; netRate: number | null }>(
+      `SELECT nace, geo, death_rate::float8 AS "deathRate", s3::float8 AS s3, margin::float8 AS margin, net_rate::float8 AS "netRate"
+       FROM ${marketSource(period)} ${naces ? 'WHERE nace = ANY($2)' : ''}`,
+      naces ? [snapshotId, naces] : [snapshotId],
     ),
-    pool.query<{ geo: string; volatility: number | null; n: number }>(
-      `SELECT geo, stddev_samp(real_growth)::float8 AS volatility, count(real_growth)::int AS n FROM market_facts
-       WHERE snapshot_id = $1 AND nace = $2 AND period ~ '^[0-9]{4}$' AND real_growth IS NOT NULL GROUP BY geo`,
-      [snapshotId, nace],
+    pool.query<{ nace: string; geo: string; volatility: number | null; n: number }>(
+      `SELECT nace, geo, stddev_samp(real_growth)::float8 AS volatility, count(real_growth)::int AS n FROM market_facts
+       WHERE snapshot_id = $1 AND period ~ '^[0-9]{4}$' AND real_growth IS NOT NULL ${naces ? 'AND nace = ANY($2)' : ''} GROUP BY nace, geo`,
+      naces ? [snapshotId, naces] : [snapshotId],
     ),
-    pulseData(pool, snapshotId, nace),
-    costsData(pool, snapshotId, nace),
   ]);
-  const raw = new Map<string, Record<string, number | null>>();
-  for (const g of ALL_GEOS) raw.set(g, {});
-  for (const f of facts.rows) Object.assign(raw.get(f.geo) ?? {}, { deathRate: f.deathRate, s3: f.s3, margin: f.margin, netRate: f.netRate });
-  for (const v of vol.rows) if (v.n >= 3) Object.assign(raw.get(v.geo) ?? {}, { volatility: v.volatility });
-  for (const t of pulse.table) Object.assign(raw.get(t.geo) ?? {}, { bkrYoY: t.bkrYoY });
-  for (const t of costs.table) Object.assign(raw.get(t.geo) ?? {}, { pressure: t.pressure });
+  const base = new Map<string, Map<string, FactorValues>>();
+  const at = (nace: string, geo: string) => {
+    if (!base.has(nace)) base.set(nace, new Map(ALL_GEOS.map((g) => [g, {} as FactorValues])));
+    return base.get(nace)!.get(geo);
+  };
+  for (const f of facts.rows) Object.assign(at(f.nace, f.geo) ?? {}, { deathRate: f.deathRate, s3: f.s3, margin: f.margin, netRate: f.netRate });
+  for (const v of vol.rows) if (v.n >= 3) Object.assign(at(v.nace, v.geo) ?? {}, { volatility: v.volatility });
+  return base;
+}
+
+/** Bankruptcies of a calendar year vs the previous one, from four unadjusted quarters each (no partial years). */
+function annualBkrYoY(pulse: PulseD, geo: string, year: string) {
+  const pts = pulse.pick(geo, 'pulse.bankruptcies', ['NSA', 'SCA']).points;
+  const sum = (y: string) => {
+    const v = pts.filter((p) => p.period.startsWith(`${y}-Q`) && p.value !== null);
+    return v.length === 4 ? v.reduce((a, p) => a + p.value!, 0) : null;
+  };
+  const cur = sum(year);
+  const prev = sum(String(Number(year) - 1));
+  return cur !== null && prev ? 100 * (cur / prev - 1) : null;
+}
+
+/** Labour-cost growth minus price growth since 2021 at a given year; 2021 itself is the base (always 0) → null. */
+function pressureAt(costs: CostsD, geo: string, year: string) {
+  if (year <= '2021') return null;
+  const s = costs.build(geo);
+  const p = s.price.find((x) => x.period === year)?.value ?? null;
+  const l = s.labour.find((x) => x.period === year)?.value ?? null;
+  return p !== null && l !== null ? l - p : null;
+}
+
+/** Fill pulse/cost factors: latest data by default, or the given calendar year (history mode). */
+function withDynamic(raw: Map<string, FactorValues>, pulse: PulseD, costs: CostsD, year?: string) {
+  for (const g of ALL_GEOS) {
+    const r = raw.get(g)!;
+    if (year) {
+      r.bkrYoY = annualBkrYoY(pulse, g, year);
+      r.pressure = pressureAt(costs, g, year);
+    } else {
+      r.bkrYoY = pulse.table.find((t) => t.geo === g)?.bkrYoY ?? null;
+      r.pressure = costs.table.find((t) => t.geo === g)?.pressure ?? null;
+    }
+  }
+  return raw;
+}
+
+function scoreRisk(raw: Map<string, FactorValues>) {
   const countries = ALL_GEOS.filter((g) => g !== EU_AGGREGATE);
   // Risk percentile: share of countries that are less risky on this factor (ties count half). EU is placed on the country scale.
   const pct = (key: string, dir: number, v: number) => {
-    const peers = countries.map((g) => raw.get(g)![key]).filter((x): x is number => x !== null && x !== undefined);
+    const peers = countries.map((g) => raw.get(g)?.[key]).filter((x): x is number => x !== null && x !== undefined);
     if (peers.length < MIN_PEERS) return null;
     const risk = (x: number) => dir * x;
     const less = peers.filter((x) => risk(x) < risk(v)).length;
     const ties = peers.filter((x) => risk(x) === risk(v)).length;
     return (100 * (less + 0.5 * Math.max(0, ties - 1))) / Math.max(1, peers.length - 1);
   };
-  const rows = ALL_GEOS.map((geo) => {
-    const r = raw.get(geo)!;
+  return ALL_GEOS.map((geo) => {
+    const r = raw.get(geo) ?? {};
     const factors = RISK_FACTORS.map((f) => {
       const value = r[f.key] ?? null;
       return { key: f.key, value, percentile: value === null ? null : pct(f.key, f.dir, value), weight: f.weight };
@@ -164,10 +213,46 @@ export async function riskData(pool: Pool, snapshotId: string, nace: string, per
     const used = factors.filter((f) => f.percentile !== null);
     const coverage = used.reduce((s, f) => s + f.weight, 0);
     const score = coverage >= MIN_COVERAGE ? used.reduce((s, f) => s + f.weight * f.percentile!, 0) / coverage : null;
-    const level = score === null ? null : score < 35 ? 'low' : score > 65 ? 'high' : 'medium';
+    const level: 'low' | 'medium' | 'high' | null = score === null ? null : score < 35 ? 'low' : score > 65 ? 'high' : 'medium';
     return { geo, score, level, coverage, factors };
   });
-  return { rows, pulseGroup: pulse.group, priceIndex: costs.price };
+}
+
+const emptyRaw = () => new Map(ALL_GEOS.map((g) => [g, {} as FactorValues]));
+
+export async function riskData(pool: Pool, snapshotId: string, nace: string, period: string) {
+  const [base, pulse, costs] = await Promise.all([loadRiskBase(pool, snapshotId, period, [nace]), pulseData(pool, snapshotId, nace), costsData(pool, snapshotId, nace)]);
+  const rows = scoreRisk(withDynamic(base.get(nace) ?? emptyRaw(), pulse, costs));
+  return { rows, pulseGroup: pulse.group, priceIndex: costs.price, pulse, costs };
+}
+
+export const RISK_YEARS = ['2021', '2022', '2023', '2024'];
+
+/** Risk by calendar year: annual bankruptcies and pressure of that year; volatility is structural (all years). */
+export async function riskHistory(pool: Pool, snapshotId: string, nace: string, pulse: PulseD, costs: CostsD) {
+  const bases = await Promise.all(RISK_YEARS.map((y) => loadRiskBase(pool, snapshotId, y, [nace])));
+  return RISK_YEARS.map((year, i) => ({ year, rows: scoreRisk(withDynamic(bases[i]!.get(nace) ?? emptyRaw(), pulse, costs, year)) }));
+}
+
+/** Risk score of every industry in one country (percentiles are still across countries, per industry). */
+export async function riskSectors(pool: Pool, snapshotId: string, geo: string, period: string) {
+  const base = await loadRiskBase(pool, snapshotId, period, null);
+  const pulses = new Map<string, Promise<PulseD>>();
+  const costsM = new Map<string, Promise<CostsD>>();
+  const naces = [...base.keys()];
+  const inputs = await Promise.all(
+    naces.map((n) =>
+      Promise.all([
+        memo(pulses, rbGroup(n).code, () => pulseData(pool, snapshotId, n)),
+        memo(costsM, `${priceIndexFor(n).code}|${lciCode(n)}`, () => costsData(pool, snapshotId, n)),
+      ]),
+    ),
+  );
+  return naces.map((n, i) => {
+    const [pulse, costs] = inputs[i]!;
+    const row = scoreRisk(withDynamic(base.get(n)!, pulse, costs)).find((r) => r.geo === geo)!;
+    return { nace: n, score: row.score, level: row.level, coverage: row.coverage };
+  });
 }
 
 export function insightRoutes({ pool }: Deps) {
@@ -351,6 +436,10 @@ export function insightRoutes({ pool }: Deps) {
       const cat = await getCatalog(pool);
       const nace = parseNace(q.nace, cat);
       const period = parsePeriod(q.period);
+      const endYear = parseRange(period)?.to ?? (period === 'avg' ? '2024' : period);
+      const years = parseRange(period)?.n ?? 1;
+      const pliPts = await loadPoints(pool, cat.snapshotId, { kinds: ['ppp.pli'], geos: ALL_GEOS, codes: ['A01'] });
+      const pliOf = (g: string) => pliPts.filter((p) => p.geo === g && p.value !== null && p.period <= endYear).sort((a, b) => a.period.localeCompare(b.period)).at(-1) ?? null;
       const res = await pool.query<{ geo: string; t: number | null; sc: number | null; gos: number | null; va: number | null; emp: number | null; ent: number | null; pce: number | null; lp: number | null }>(
         `SELECT geo, turnover_eur::float8 AS t, staff_cost_eur::float8 AS sc, gos_eur::float8 AS gos, value_added_eur::float8 AS va,
                 employed::float8 AS emp, sbs_enterprises::float8 AS ent, personnel_cost_per_employee::float8 AS pce, labour_productivity::float8 AS lp
@@ -368,6 +457,13 @@ export function insightRoutes({ pool }: Deps) {
         costPerEmployee: r.pce,
         productivity: r.lp,
         staffToVa: share(r.sc, r.va),
+        // Per-firm flows: annual average over the range (sums ÷ years), divided by end-year enterprise count.
+        turnoverPerFirm: r.t !== null && r.ent ? r.t / years / r.ent : null,
+        staffCostPerFirm: r.sc !== null && r.ent ? r.sc / years / r.ent : null,
+        gosPerFirm: r.gos !== null && r.ent ? r.gos / years / r.ent : null,
+        pli: pliOf(r.geo)?.value ?? null,
+        pliYear: pliOf(r.geo)?.period ?? null,
+        costPerEmployeePps: r.pce !== null && pliOf(r.geo)?.value ? r.pce / (pliOf(r.geo)!.value! / 100) : null,
       }));
       return c.json(
         {
@@ -375,7 +471,7 @@ export function insightRoutes({ pool }: Deps) {
           nace,
           period,
           rows,
-          note: 'Доли от чистого оборота (SBS). Добавленная стоимость = персонал + валовая прибыль (GOS). Закупки и внешние услуги ≈ оборот − добавленная стоимость — оценка: включает изменение запасов.',
+          note: 'Доли от чистого оборота (SBS). Добавленная стоимость = персонал + валовая прибыль (GOS). Закупки и внешние услуги ≈ оборот − добавленная стоимость — оценка: включает изменение запасов. Прибыль на фирму — средняя (GOS / число фирм), не медиана: крупные компании её завышают. Затраты на наёмного в ППС — с поправкой на уровень цен (ЕС = 100).',
         },
         200,
       );
@@ -390,6 +486,7 @@ export function insightRoutes({ pool }: Deps) {
       const nace = parseNace(q.nace, cat);
       const period = parsePeriod(q.period);
       const d = await riskData(pool, cat.snapshotId, nace, period);
+      const history = await riskHistory(pool, cat.snapshotId, nace, d.pulse, d.costs);
       return c.json(
         {
           snapshotId: cat.snapshotId,
@@ -399,10 +496,23 @@ export function insightRoutes({ pool }: Deps) {
           minCoverage: MIN_COVERAGE,
           pulseGroup: d.pulseGroup,
           rows: d.rows,
+          history: history.map((h) => ({ year: h.year, scores: h.rows.map((r) => ({ geo: r.geo, score: r.score, level: r.level, coverage: r.coverage })) })),
+          historyNote: 'По годам: банкротства — год к году, давление на маржу — на этот год (в 2021 не считается), выживаемость есть только за 2024. Перцентили относительные: рост риска значит, что страна стала рискованнее на фоне других стран.',
           note: 'Риск 0–100: взвешенный перцентиль страны среди стран каталога по каждому фактору (100 — самый рискованный). Нет оценки, если факторы покрывают меньше 60% веса. Низкий < 35, высокий > 65.',
         },
         200,
       );
+    },
+  );
+
+  r.openapi(
+    createRoute({ method: 'get', path: '/risk/sectors', tags: ['Рынки'], summary: 'Рейтинг риска всех отраслей одной страны', request: { query: ScopeQuery }, responses: jsonOk(SnapshotLoose) }),
+    async (c) => {
+      const q = c.req.valid('query');
+      const cat = await getCatalog(pool);
+      const geo = parseGeo(q.geo, cat);
+      const period = parsePeriod(q.period);
+      return c.json({ snapshotId: cat.snapshotId, geo, period, rows: await riskSectors(pool, cat.snapshotId, geo, period) }, 200);
     },
   );
 

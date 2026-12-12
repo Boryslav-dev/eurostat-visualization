@@ -263,6 +263,12 @@ export interface CostStructureRow {
   costPerEmployee: number | null;
   productivity: number | null;
   staffToVa: number | null;
+  turnoverPerFirm: number | null;
+  staffCostPerFirm: number | null;
+  gosPerFirm: number | null;
+  pli: number | null;
+  pliYear: string | null;
+  costPerEmployeePps: number | null;
 }
 export interface CostStructure { snapshotId: string; nace: string; period: string; rows: CostStructureRow[]; note: string }
 
@@ -283,8 +289,11 @@ export interface Risk {
   minCoverage: number;
   pulseGroup: { code: string; label: string; exact: boolean };
   rows: RiskRow[];
+  history: { year: string; scores: { geo: string; score: number | null; level: RiskLevel | null; coverage: number }[] }[];
+  historyNote: string;
   note: string;
 }
+export interface RiskSectors { snapshotId: string; geo: string; period: string; rows: { nace: string; score: number | null; level: RiskLevel | null; coverage: number }[] }
 
 interface Dated { value: number | null; period: string | null }
 export interface StartSide {
@@ -302,3 +311,33 @@ export interface StartSide {
   pli: Dated;
 }
 export interface CountryStart { snapshotId: string; geo: string; period: string; nace: string; country: StartSide; eu: StartSide }
+
+export type Verdict = 'good' | 'bad' | 'neutral' | 'na';
+export interface ConclusionCard { key: string; group: string; title: string; verdict: Verdict; headline: string; text: string; facts: { label: string; value: string; ref?: string }[]; link?: string }
+export interface MarketTypeCard {
+  key: string;
+  label: string;
+  tone: 'good' | 'warn' | 'neutral' | 'bad';
+  matched: number;
+  available: number;
+  criteria: { label: string; tone: 'good' | 'bad' | 'neutral'; status: 'yes' | 'no' | 'na'; detail: string }[];
+}
+type Pts = { period: string; value: number | null }[];
+export interface Conclusions {
+  snapshotId: string;
+  geo: string;
+  nace: string;
+  period: string;
+  reference: string;
+  marketType: { key: string; label: string; confidence: string; summary: string };
+  types: MarketTypeCard[];
+  pluses: { key: string; text: string }[];
+  minuses: { key: string; text: string }[];
+  missing: string[];
+  cards: ConclusionCard[];
+  trend: { base: string; geo: { geo: string; firms: Pts; volume: Pts; perFirm: Pts; margin: Pts }; ref: { geo: string; firms: Pts; volume: Pts; perFirm: Pts; margin: Pts } | null };
+  season: { source: string; years: number; index: number[]; threshold: number | null; lossMonths: string[] | null } | null;
+  similar: { geo: string; distance: number; shared: number; alike: string[]; differ: string[] }[];
+  riskHistory: { year: string; score: number | null }[];
+  notes: string[];
+}

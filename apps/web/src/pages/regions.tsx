@@ -6,6 +6,7 @@ import { Chart } from '../components/Chart.tsx';
 import { ChoroplethMap } from '../components/ChoroplethMap.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, periodLabel, ScreenFilters, Section, SelectField, States } from '../components/ui.tsx';
+import { WhiteSpots } from './whiteSpots.tsx';
 import { colHeader, fmtValue, UNIT_LABEL, Value } from '../lib/format.tsx';
 import { median } from '../lib/tone.ts';
 import { useScope } from '../state/scope.ts';
@@ -132,6 +133,7 @@ export function RegionsPage() {
         </Section>
       </div>
       <div style={{ height: 18 }} />
+      {q.data && <WhiteSpots data={q.data} onSelect={setSel} />}
       <Section title="Регионы" sub={q.data ? `${q.data.coverage.withValue} из ${q.data.coverage.regions} с данными` : undefined}>
         <States q={q} empty={(d) => !d.rows.length}>
           {() => (

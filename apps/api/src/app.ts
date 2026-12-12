@@ -9,6 +9,7 @@ import { demandRoutes } from './routes/demand.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { healthRoutes } from './routes/health.ts';
 import { insightRoutes } from './routes/insights.ts';
+import { conclusionRoutes } from './routes/conclusions.ts';
 import { integrationRoutes } from './routes/integrations.ts';
 import { marketsRoutes } from './routes/markets.ts';
 import { metaRoutes } from './routes/meta.ts';
@@ -51,6 +52,7 @@ export function createApp(deps: Deps) {
     regionRoutes,
     demandRoutes,
     insightRoutes,
+    conclusionRoutes,
     regulationRoutes,
     modelRoutes,
     qualityRoutes,

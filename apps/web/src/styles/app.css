@@ -1330,3 +1330,59 @@ table.dt {
 .kv { display: grid; grid-template-columns: minmax(160px, 40%) 1fr; gap: 8px 16px; margin: 0; }
 .kv dt { color: var(--text-2); font-size: 13px; }
 .kv dd { margin: 0; font-weight: 500; }
+
+/* conclusions */
+.verdict-banner { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 24px; padding: 20px 22px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid #8a94a3; }
+.verdict-banner.t-good { border-left-color: var(--good); }
+.verdict-banner.t-warn { border-left-color: #e8890c; }
+.verdict-banner.t-bad { border-left-color: var(--bad); }
+.verdict-banner h2 { font-size: 26px; margin: 2px 0 6px; }
+.verdict-banner p { margin: 0; color: var(--text-2); }
+.verdict-banner .pm { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.verdict-banner .pm h3 { font-size: 13px; margin: 0 0 6px; }
+.verdict-banner .pm ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.type-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.type-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; opacity: 0.78; }
+.type-card.active { opacity: 1; border-width: 2px; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(47, 91, 234, 0.08); }
+.type-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.type-badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 6px; background: #eef1f5; }
+.type-badge.t-good { background: #e3f4e8; color: var(--good); }
+.type-badge.t-warn { background: #fdf0e0; color: #b4650a; }
+.type-badge.t-neutral { background: #e7edfc; color: #2f5bea; }
+.type-badge.t-bad { background: #fbe6e6; color: var(--bad); }
+.crit { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.crit li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; align-items: start; }
+.crit-mark { font-weight: 700; text-align: center; }
+.crit-label { display: block; font-weight: 500; }
+.crit-detail { display: block; font-size: 11px; color: var(--text-3); }
+.crit li.c-yes.ct-good .crit-label, .crit li.c-yes.ct-good .crit-mark { color: var(--good); }
+.crit li.c-yes.ct-bad .crit-label, .crit li.c-yes.ct-bad .crit-mark { color: var(--bad); }
+.crit li.c-yes.ct-neutral .crit-mark { color: var(--acc); }
+.crit li.c-no .crit-label, .crit li.c-no .crit-mark, .crit li.c-na .crit-label, .crit li.c-na .crit-mark { color: var(--text-3); font-weight: 400; }
+.vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.vcard { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; border-top: 3px solid #c9d0da; }
+.vcard.v-good { border-top-color: var(--good); }
+.vcard.v-bad { border-top-color: var(--bad); }
+.vcard.v-na { opacity: 0.7; }
+.vcard header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vcard h3 { font-size: 13px; margin: 0; color: var(--text-2); font-weight: 500; }
+.vbadge { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #eef1f5; color: var(--text-2); white-space: nowrap; }
+.vbadge.v-good { background: #e3f4e8; color: var(--good); }
+.vbadge.v-bad { background: #fbe6e6; color: var(--bad); }
+.vhead { font-weight: 600; font-size: 15px; margin: 0; }
+.vtext { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.vfacts { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 2px; }
+.vfacts td { padding: 3px 0; border-top: 1px solid var(--line); }
+.vfacts td.r { padding-left: 8px; white-space: nowrap; }
+.vlink { font-size: 12px; margin-top: auto; align-self: flex-start; }
+.similar { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+@media (max-width: 900px) {
+  .verdict-banner, .verdict-banner .pm, .type-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  .type-grid { grid-template-columns: 1fr 1fr; }
+}
+.vfacts th { font-size: 10px; font-weight: 500; color: var(--text-3); padding: 0 0 2px 8px; text-align: right; }
+.pf-pm { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 12px; }
+.pf-pm ul { margin: 4px 0 0; padding-left: 16px; }
+.pf-verdict { margin-bottom: 12px; }

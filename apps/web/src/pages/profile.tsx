@@ -1,5 +1,5 @@
 import { EU_AGGREGATE } from '@atlas/domain';
-import { useCosts, useCostStructure, useCountryStart, useMarketSize, useMeta, usePulse, useRisk, useSummary, useTourism } from '../api/hooks.ts';
+import { useConclusions, useCosts, useCostStructure, useCountryStart, useMarketSize, useMeta, usePulse, useRisk, useSummary, useTourism } from '../api/hooks.ts';
 import { RISK_UNIT, RiskBadge, riskFactorRows } from './costRisk.tsx';
 import { LegalCard, StartEnvTable } from './startBusiness.tsx';
 import type { MV } from '../api/types.ts';
@@ -41,7 +41,8 @@ export function ProfilePage() {
   const risk = useRisk(scope);
   const struct = useCostStructure(scope);
   const start = useCountryStart(scope);
-  const loading = [summary, pulse, costs, size, tour, risk, struct, start].some((q) => q.isLoading);
+  const concl = useConclusions(scope);
+  const loading = [summary, pulse, costs, size, tour, risk, struct, start, concl].some((q) => q.isLoading);
 
   const p = summary.data?.primary.metrics ?? {};
   const e = summary.data?.eu?.metrics ?? {};
@@ -82,6 +83,23 @@ export function ProfilePage() {
           <span>NACE {scope.nace}</span>
         </div>
       </header>
+
+      {concl.data && (
+        <section className="pf-block pf-verdict">
+          <h2>Вывод: {concl.data.marketType.label.toLowerCase()}</h2>
+          <p className="pf-sub">{concl.data.marketType.summary}</p>
+          <div className="pf-pm">
+            <div>
+              <b className="tone-pos">Плюсы</b>
+              <ul>{concl.data.pluses.map((x) => <li key={x.key}>{x.text}</li>)}</ul>
+            </div>
+            <div>
+              <b className="tone-neg">Минусы</b>
+              <ul>{concl.data.minuses.map((x) => <li key={x.key}>{x.text}</li>)}</ul>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="pf-grid">
         <Block title="Рынок и бизнес" sub={`Значение страны · ЕС-27`}>

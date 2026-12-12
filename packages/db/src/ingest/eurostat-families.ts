@@ -205,6 +205,13 @@ export const FAMILIES: Record<string, FamilySpec> = {
     ],
     map: (r) => ({ ...nonCls, metric: 'lab.min_wage', unit: 'eur_per_month', value: r.value, geo: fromEurostatGeo(r.coords.geo!), freq: 'S', period: r.coords.time!, dims: { code: 'EUR' } }),
   },
+  jobs: {
+    required: {},
+    requests: ({ geos, sinceYear }): FamilyRequest[] => [
+      { dataset: 'jvs_a_rate_r2', label: 'jvs_a_rate_r2', params: { geo: geos.map(toEurostatGeo), sizeclas: 'TOTAL', unit: 'AVG_A', sinceTimePeriod: String(sinceYear) } },
+    ],
+    map: (r) => ({ ...nonCls, metric: 'jobs.vacancy_rate', unit: 'percent', value: r.value, geo: fromEurostatGeo(r.coords.geo!), freq: 'A', period: r.coords.time!, dims: { code: r.coords.nace_r2! } }),
+  },
   regions: {
     required: {},
     requests: ({ geos, sinceYear, regionsByCountry }): FamilyRequest[] =>
@@ -223,7 +230,7 @@ export const FAMILIES: Record<string, FamilySpec> = {
   },
 };
 
-export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism', 'labour'];
+export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism', 'labour', 'jobs'];
 export const ALL_FAMILIES = Object.keys(FAMILIES);
 export const DEFAULT_GEOS = GEOS;
 export { years };

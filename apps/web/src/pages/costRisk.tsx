@@ -112,6 +112,28 @@ export function RiskSection() {
                 }}
               />
             </Section>
+            <Section title="Риск по годам" sub="Как менялся рейтинг риска относительно других стран" foot={d.historyNote}>
+              <Chart
+                height={240}
+                ariaLabel="Рейтинг риска по годам"
+                option={{
+                  legend: { top: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 4, textStyle: { fontSize: 11 } },
+                  grid: { left: 8, right: 16, top: 30, bottom: 8, containLabel: true },
+                  tooltip: { trigger: 'axis', valueFormatter: (v: number | null) => (v == null ? 'нет оценки' : `${Math.round(v)} из 100`) },
+                  xAxis: { type: 'category', data: d.history.map((h) => h.year), boundaryGap: false },
+                  yAxis: { type: 'value', min: 0, max: 100, splitLine: { lineStyle: { color: '#eef1f5' } } },
+                  series: scopeGeos(scope).map((g) => ({
+                    type: 'line',
+                    name: countryName(meta, g),
+                    symbolSize: 6,
+                    connectNulls: false,
+                    data: d.history.map((h) => h.scores.find((x) => x.geo === g)?.score ?? null),
+                    lineStyle: { width: g === scope.geo ? 3 : 2, color: geoColor(g, scope.geo, scope.compare), type: g === EU_AGGREGATE ? 'dashed' : 'solid' },
+                    itemStyle: { color: geoColor(g, scope.geo, scope.compare) },
+                  })),
+                }}
+              />
+            </Section>
           </div>
         );
       }}
@@ -139,6 +161,8 @@ export function CostStructureSection() {
     { key: 'staffToVa', header: <>Персонал / ДС <span className="unit">%</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.staffToVa} unit="percent" /> },
     { key: 'empPerFirm', header: <>Занятых на фирму <span className="unit">чел.</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.empPerFirm} unit="index" /> },
     { key: 'costPerEmployee', header: <>Затраты на наёмного <span className="unit">€ в год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.costPerEmployee} unit="eur" /> },
+    { key: 'costPerEmployeePps', header: <>То же в ППС <span className="unit">с поправкой на цены</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.costPerEmployeePps} unit="eur" period={r.pliYear ?? ''} /> },
+    { key: 'gosPerFirm', header: <>Прибыль на фирму <span className="unit">средняя, € в год</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.gosPerFirm} unit="eur" /> },
     { key: 'productivity', header: <>Производительность <span className="unit">ДС на занятого, €</span></>, align: 'r', sortable: true, cell: (r) => <Num v={r.productivity} unit="eur" /> },
   ];
   return (

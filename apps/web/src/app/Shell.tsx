@@ -7,9 +7,9 @@ import { periodBounds, useScope, YEARS } from '../state/scope.ts';
 import { Guide } from './Guide.tsx';
 
 export const TAB_GROUPS = [
-  { label: 'Рынки', tabs: [ ['overview', 'Обзор'], ['compare', 'Сравнение'], ['screener', 'Поиск ниш'], ['regions', 'Регионы'], ['finder', 'Поиск рынка'], ['pulse', 'Пульс'] ] },
+  { label: 'Рынки', tabs: [ ['conclusions', 'Выводы'], ['overview', 'Обзор'], ['compare', 'Сравнение'], ['screener', 'Поиск ниш'], ['regions', 'Регионы'], ['finder', 'Поиск рынка'], ['pulse', 'Пульс'] ] },
   { label: 'Среда', tabs: [ ['demand', 'Спрос'], ['costs', 'Издержки'], ['tourism', 'Туризм'], ['regulation', 'Открытие бизнеса'] ] },
-  { label: 'Проект', tabs: [ ['model', 'Экономика'], ['local', 'Локальная проверка'], ['profile', 'Профиль'] ] },
+  { label: 'Проект', tabs: [ ['model', 'Экономика'], ['local', 'Проверка точки'], ['profile', 'Профиль'] ] },
   { label: 'Данные', tabs: [ ['quality', 'Источники'] ] },
 ] as const;
 

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { DEFAULT_MIN_INDEX_COVERAGE_PCT, EU_AGGREGATE, SCORE_COMPONENTS } from '@atlas/domain';
-import { useMeta, useOpportunities } from '../api/hooks.ts';
+import { useMeta, useOpportunities, useRiskSectors } from '../api/hooks.ts';
 import type { OpportunityRow } from '../api/types.ts';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { Check, countryName, NumberField, periodLabel, ScreenFilters, Section, SelectField, Slider, States } from '../components/ui.tsx';
@@ -11,6 +11,7 @@ import { usePersistentState } from '../state/persist.ts';
 import { scopeToParams, useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { PageHead } from './common.tsx';
+import { RiskBadge } from './costRisk.tsx';
 
 type Weights = Record<string, number>;
 const BALANCED: Weights = Object.fromEntries(SCORE_COMPONENTS.map((s) => [s.key, s.weight]));
@@ -63,6 +64,8 @@ export function ScreenerPage() {
     page: f.page,
     pageSize,
   });
+  const risk = useRiskSectors(geo, scope.period);
+  const riskBy = useMemo(() => new Map((risk.data?.rows ?? []).map((x) => [x.nace, { geo, factors: [], ...x }])), [risk.data, geo]);
   const set = (patch: Partial<typeof f>) => setF({ ...patch, page: 0 });
   const setWeights = (w: Weights) => set(Object.fromEntries(Object.entries(w).map(([k, v]) => [`w_${k}`, v])) as Partial<typeof f>);
 
@@ -83,6 +86,12 @@ export function ScreenerPage() {
         ),
     },
     { key: 'coverage', header: 'Покрытие', align: 'r', cell: (r) => <span className="num">{fmtPct(r.coverage, 0)}</span> },
+    {
+      key: 'risk',
+      header: <>Риск <span className="unit">0–100</span></>,
+      align: 'r',
+      cell: (r) => (risk.isLoading ? <span className="faint">…</span> : <RiskBadge row={riskBy.get(r.nace)} />),
+    },
     ...(['margin', 'realGrowth', 's3', 'density', 'netRate', 'turnPc'] as const).map<Column<OpportunityRow>>((k) => {
       const m = meta?.metrics.find((x) => x.key === k);
       return { key: k, header: m ? colHeader(m.short, m.unit) : k, align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} /> };

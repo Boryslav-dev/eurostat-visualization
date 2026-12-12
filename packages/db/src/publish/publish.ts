@@ -14,7 +14,7 @@ export const POINT_METRICS = [
   'tax.cit', 'tax.cit_dividend', 'tax.vat', 'tax.oecd_wedge', 'tax.low_wage_wedge',
   'eib.demand', 'eib.skills', 'eib.energy', 'eib.digital', 'eib.labor', 'eib.business', 'eib.transport', 'eib.finance', 'eib.uncertainty',
   'dig.dii_pct', 'conc.cr4_employment', 'bd.s1', 'bd.s3', 'bd.s5',
-  'pulse.registrations', 'pulse.bankruptcies', 'price.hicp', 'cost.labour_index', 'cost.electricity', 'ppp.pli', 'ppp.volume_pc', 'tour.nights', 'tour.region', 'lab.min_wage',
+  'pulse.registrations', 'pulse.bankruptcies', 'price.hicp', 'cost.labour_index', 'cost.electricity', 'ppp.pli', 'ppp.volume_pc', 'tour.nights', 'tour.region', 'lab.min_wage', 'jobs.vacancy_rate',
 ];
 
 export interface PointRow {
