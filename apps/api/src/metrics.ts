@@ -93,7 +93,7 @@ export function metricValue(row: FactRow, key: string, srcMap: ReturnType<typeof
     quality,
     flags,
     reason: value === null ? reason : null,
-    period: src?.period ?? (row.period === 'avg' ? '2021–2024' : row.period),
+    period: src?.period ?? (row.period === 'avg' ? '2021–2024' : row.period.replace('-', '–')),
     provenance: src ? { source: src.source, dataset: src.dataset, metric: def.code } : null,
     ...(src?.n !== undefined ? { n: src.n } : {}),
   };

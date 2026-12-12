@@ -1,11 +1,11 @@
-import { DEFAULT_SCOPE, EU_AGGREGATE, MAX_COMPARE_COUNTRIES, PERIODS, REGIONAL_PARENT_BY_SECTION, type Period } from '@atlas/domain';
+import { DEFAULT_SCOPE, EU_AGGREGATE, MAX_COMPARE_COUNTRIES, PERIODS, REGIONAL_PARENT_BY_SECTION } from '@atlas/domain';
 import type { Catalog } from './context.ts';
 import { badRequest } from './problem.ts';
 
 export interface Scope {
   geo: string;
   nace: string;
-  period: Period;
+  period: string;
   compare: string[];
 }
 
@@ -32,10 +32,14 @@ export function parseNace(raw: string | undefined, cat: Catalog, field = 'nace')
   return nace;
 }
 
-export function parsePeriod(raw: string | undefined): Period {
+/** Year 2021…2025, legacy 'avg', or an absolute range 'YYYY-YYYY' inside 2021…2025 (from < to). */
+export function parsePeriod(raw: string | undefined): string {
   const p = (raw ?? DEFAULT_SCOPE.period).toLowerCase();
-  if (!(PERIODS as readonly string[]).includes(p)) throw badRequest('unknown_period', `Период должен быть одним из: ${PERIODS.join(', ')}`, { field: 'period' });
-  return p as Period;
+  if ((PERIODS as readonly string[]).includes(p)) return p;
+  const m = /^(\d{4})-(\d{4})$/.exec(p);
+  const years = (PERIODS as readonly string[]).filter((x) => x !== 'avg');
+  if (m && years.includes(m[1]!) && years.includes(m[2]!) && m[1]! < m[2]!) return p;
+  throw badRequest('unknown_period', `Период: год ${years[0]}–${years[years.length - 1]} или диапазон вида 2021-2024`, { field: 'period' });
 }
 
 export function parseScope(q: Record<string, string | undefined>, cat: Catalog): Scope {

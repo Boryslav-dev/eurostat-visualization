@@ -154,7 +154,7 @@ export function LocalPage() {
         Проверка ниши на месте: спрос в поиске, конкуренты, сайты, регистрация компаний. Всё хранится только в этом браузере; на сервер отправляется лишь файл для разбора, и он не сохраняется.
       </PageHead>
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 280px) minmax(0, 1fr)' }}>
+      <div className="grid local-layout">
         <div className="grid" style={{ alignContent: 'start' }}>
           <Section title="Исследования">
             <ul className="list-plain">
@@ -185,7 +185,7 @@ export function LocalPage() {
                 <ul className="list-plain grid" style={{ gap: 8 }}>
                   {d.providers.map((p) => (
                     <li key={p.provider} className="small">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                      <div className="src-row">
                         <a href={p.docsUrl} target="_blank" rel="noreferrer noopener">{p.name}</a>
                         <span className={`badge ${STATUS[p.status][0]}`}>{STATUS[p.status][1]}</span>
                       </div>
@@ -287,7 +287,7 @@ export function LocalPage() {
                 <p className="xs muted" style={{ margin: 0 }}>Оценку визитов указывайте только из своих источников (например, Similarweb по вашей лицензии). Атлас сам трафик не оценивает.</p>
                 <button className="btn" style={{ justifySelf: 'start' }} onClick={() => { const d = prompt('Домен, например example.es')?.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0]; if (d) update({ domains: [...active.domains, { domain: d, note: '', visits: '' }] }); }}>Добавить сайт</button>
                 {active.domains.map((d, i) => (
-                  <div key={d.domain + i} style={{ display: 'grid', gridTemplateColumns: '1fr 160px 1fr auto auto', gap: 8, alignItems: 'center' }}>
+                  <div key={d.domain + i} className="domain-row">
                     <b className="small">{d.domain}</b>
                     <input className="input" placeholder="Визитов/мес. (ваш источник)" value={d.visits} onChange={(e) => update({ domains: active.domains.map((x, j) => (j === i ? { ...x, visits: e.target.value } : x)) })} />
                     <input className="input" placeholder="Заметка" value={d.note} onChange={(e) => update({ domains: active.domains.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)) })} />

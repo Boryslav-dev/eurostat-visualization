@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { EU_AGGREGATE } from '@atlas/domain';
 import { FACT_SELECT, METRICS, type FactRow } from '../metrics.ts';
+import { marketSource } from './range.ts';
 
 const COLS = `geo, nace, period, ${FACT_SELECT}, flags, reasons, sources`;
 
@@ -11,8 +12,8 @@ export function emptyFact(geo: string, nace: string, period: string): FactRow {
 /** Facts for several geos of one nace/period, keyed by geo. */
 export async function factsFor(pool: pg.Pool, snap: string, geos: string[], nace: string, period: string): Promise<Map<string, FactRow>> {
   const { rows } = await pool.query<FactRow>(
-    `SELECT ${COLS} FROM market_facts WHERE snapshot_id = $1 AND geo = ANY($2::text[]) AND nace = $3 AND period = $4`,
-    [snap, geos, nace, period],
+    `SELECT ${COLS} FROM ${marketSource(period)} WHERE geo = ANY($2::text[]) AND nace = $3`,
+    [snap, geos, nace],
   );
   return new Map(rows.map((r) => [r.geo, r]));
 }
@@ -43,24 +44,22 @@ export async function factsPage(pool: pg.Pool, snap: string, o: PageOpts, naceAl
   const col = sortColumn(o.sort);
   if (!col) throw new Error('sort not allowlisted');
   const dir = o.dir === 'asc' ? 'ASC' : 'DESC';
-  const where =
-    o.mode === 'country'
-      ? `snapshot_id = $1 AND period = $2 AND nace = $3 AND geo <> '${EU_AGGREGATE}'`
-      : `snapshot_id = $1 AND period = $2 AND geo = $3 AND ($4::text[] IS NULL OR nace = ANY($4::text[]))`;
-  const params: unknown[] = o.mode === 'country' ? [snap, o.period, o.nace] : [snap, o.period, o.geo, naceAllow ?? null];
+  const src = marketSource(o.period);
+  const where = o.mode === 'country' ? `nace = $2 AND geo <> '${EU_AGGREGATE}'` : `geo = $2 AND ($3::text[] IS NULL OR nace = ANY($3::text[]))`;
+  const params: unknown[] = o.mode === 'country' ? [snap, o.nace] : [snap, o.geo, naceAllow ?? null];
   const n = params.length;
   const [page, count] = await Promise.all([
     pool.query<FactRow>(
-      `SELECT ${COLS} FROM market_facts WHERE ${where} ORDER BY ${col} ${dir} NULLS LAST, geo, nace LIMIT $${n + 1} OFFSET $${n + 2}`,
+      `SELECT ${COLS} FROM ${src} WHERE ${where} ORDER BY ${col} ${dir} NULLS LAST, geo, nace LIMIT $${n + 1} OFFSET $${n + 2}`,
       [...params, o.limit, o.offset],
     ),
-    pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM market_facts WHERE ${where}`, params),
+    pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${src} WHERE ${where}`, params),
   ]);
   return { rows: page.rows, total: count.rows[0]!.n };
 }
 
 /** All facts of one period (every geo × nace), used by the opportunity index. */
 export async function factsForPeriod(pool: pg.Pool, snap: string, period: string): Promise<FactRow[]> {
-  const { rows } = await pool.query<FactRow>(`SELECT ${COLS} FROM market_facts WHERE snapshot_id = $1 AND period = $2`, [snap, period]);
+  const { rows } = await pool.query<FactRow>(`SELECT ${COLS} FROM ${marketSource(period)}`, [snap]);
   return rows;
 }

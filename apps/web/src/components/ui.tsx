@@ -133,8 +133,7 @@ export function Check({ label, checked, onChange }: { label: string; checked: bo
   );
 }
 
-const PERIOD_LABEL: Record<string, string> = { avg: 'Ср. 2021–2024' };
-export const periodLabel = (p: string) => PERIOD_LABEL[p] ?? p;
+export const periodLabel = (p: string) => (p === 'avg' ? 'ср. 2021–2024' : p.includes('-') ? `${p.replace('-', '–')} (за период)` : p);
 
 export function countryName(meta: Meta | undefined, code: string) {
   return meta?.countries.find((c) => c.code === code)?.nameRu ?? code;

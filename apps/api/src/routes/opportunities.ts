@@ -37,7 +37,7 @@ const Filters = z
 const Body = z
   .object({
     geo: z.string().max(24).optional(),
-    period: z.string().max(8).optional(),
+    period: z.string().max(9).optional(),
     weights: z.partialRecord(z.enum(SCORE_KEYS as [ScoreKey, ...ScoreKey[]]), z.number().finite().min(0).max(100)).optional(),
     minCoveragePct: z.number().finite().min(0).max(100).optional(),
     strict: z.boolean().optional().openapi({ description: 'Скрыть отрасли без индекса (покрытие ниже порога)' }),

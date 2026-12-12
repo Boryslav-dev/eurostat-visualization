@@ -6,6 +6,7 @@ import { badRequest, notFound } from '../problem.ts';
 import { newRouter, type Deps } from '../router.ts';
 import { jsonOk, problemResponses, SnapshotLoose } from '../schemas.ts';
 import { parseGeo, parsePeriod, regionalGroupFor } from '../scope.ts';
+import { regionSource } from '../repo/range.ts';
 
 /** Regional (NUTS 3) metrics: bd_hgnace_r demography + demo_r_pjanaggr3 population. */
 export const REGION_METRICS: Record<string, { col: string; unit: Unit; flagKey: string; dataset: string; code: string }> = {
@@ -39,7 +40,7 @@ function regionMetrics(r: RegionRow) {
           quality: qualityFromFlags(flags, value !== null),
           flags,
           reason: value === null ? reason : null,
-          period: r.period === 'avg' ? '2021–2024' : r.period,
+          period: r.period === 'avg' ? '2021–2024' : r.period.replace('-', '–'),
           provenance: { source: 'eurostat', dataset: d.dataset, metric: d.code },
         },
       ];
@@ -93,12 +94,12 @@ export function regionRoutes({ pool }: Deps) {
         ? (
             await pool.query<RegionRow>(
               `SELECT rf.nuts, coalesce(g.name_ru, g.name_original) AS name, rf.period, ${SELECT}, rf.flags, rf.reasons
-               FROM region_facts rf
+               FROM ${regionSource(period)}
                LEFT JOIN geographies g ON g.scheme = 'NUTS' AND g.version = 'atlas' AND g.code = rf.nuts
-               WHERE rf.snapshot_id = $1 AND rf.country = $2 AND rf.region_group = $3 AND rf.period = $4
-                 AND ($5::text IS NULL OR rf.nuts ILIKE '%' || $5 || '%' OR coalesce(g.name_ru, g.name_original) ILIKE '%' || $5 || '%')
+               WHERE rf.country = $2 AND rf.region_group = $3
+                 AND ($4::text IS NULL OR rf.nuts ILIKE '%' || $4 || '%' OR coalesce(g.name_ru, g.name_original) ILIKE '%' || $4 || '%')
                ORDER BY rf.nuts`,
-              [cat.snapshotId, country, group, period, needle],
+              [cat.snapshotId, country, group, needle],
             )
           ).rows
         : [];

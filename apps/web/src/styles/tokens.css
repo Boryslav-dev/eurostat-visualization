@@ -42,6 +42,6 @@
   --r-md: 6px;
   --r-lg: 10px;
   --header-h: 52px;
-  --sidebar-w: 264px;
+  --sidebar-w: 328px;
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--acc);
 }

@@ -123,7 +123,7 @@ export function ComparePage() {
                   option={{
                     grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
                     tooltip: { trigger: 'axis', valueFormatter: (v: number) => fmtValue(v, unit) },
-                    xAxis: { type: 'category', data: rows.map((r) => (mode === 'country' ? r.geo : r.nace)), axisLabel: { fontSize: 10, interval: 0, rotate: rows.length > 24 ? 60 : 0 } },
+                    xAxis: { type: 'category', data: rows.map((r) => (mode === 'country' ? r.geo : r.nace)), axisLabel: { fontSize: 10, interval: 0, rotate: rows.length > 24 || (typeof window !== 'undefined' && window.innerWidth < 700 && rows.length > 10) ? 60 : 0 } },
                     yAxis: { type: 'value', splitLine: { lineStyle: { color: '#eef1f5' } } },
                     series: [
                       {

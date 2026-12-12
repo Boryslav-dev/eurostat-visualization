@@ -45,7 +45,8 @@ export function Chart({ option, height = 260, ariaLabel, onClick }: { option: Ch
 }
 
 /** Series colour follows the entity: primary, compare slots by position in the compare list, EU grey. */
-export const SERIES = ['#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
+// Validated categorical order; slots 8–10 repeat earlier hues and rely on direct labels/legend (never colour alone).
+export const SERIES = ['#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647', '#8a5a12', '#0f6e8c', '#b03a8e'];
 export function geoColor(geo: string, primary: string, compare: string[]): string {
   if (geo === primary) return '#2f5bea';
   if (geo === 'EU27_2020') return '#8a94a3';

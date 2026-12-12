@@ -3,7 +3,7 @@ import type { Catalog } from '../src/context.ts';
 import { comparisonGeos, parseCompare, parsePeriod, regionalGroupFor } from '../src/scope.ts';
 import { Problem } from '../src/problem.ts';
 
-const codes = ['EU27_2020', 'ES', 'PT', 'NL', 'HU', 'AT', 'BE', 'DE', 'FR'];
+const codes = ['EU27_2020', 'ES', 'PT', 'NL', 'HU', 'AT', 'BE', 'DE', 'FR', 'IT', 'SE', 'DK', 'FI'];
 const cat = { countries: new Map(codes.map((c) => [c, { code: c, nameRu: c, nameOriginal: null, kind: 'country' as const }])) } as unknown as Catalog;
 const code = (fn: () => unknown) => {
   try {
@@ -23,7 +23,7 @@ describe('parseCompare', () => {
     expect(parseCompare(undefined, cat)).toEqual(['ES', 'PT', 'NL', 'HU']);
   });
   it('more than 6 → too_many_compare; unknown → unknown_code', () => {
-    expect(code(() => parseCompare('PT,NL,HU,AT,BE,DE,FR', cat))).toBe('too_many_compare');
+    expect(code(() => parseCompare('PT,NL,HU,AT,BE,DE,FR,IT,SE,DK,FI', cat))).toBe('too_many_compare');
     expect(code(() => parseCompare('PT,XX', cat))).toBe('unknown_code');
     expect(code(() => parseCompare("PT,'; DROP", cat))).toBe('unknown_code');
   });
@@ -39,8 +39,11 @@ describe('regionalGroupFor', () => {
     expect(regionalGroupFor('I')).toEqual({ group: 'I', mappedFrom: null });
     expect(regionalGroupFor('O84')).toEqual({ group: null, mappedFrom: null });
   });
-  it('period allowlist', () => {
+  it('period allowlist: years, legacy avg and absolute ranges', () => {
     expect(parsePeriod('AVG')).toBe('avg');
+    expect(parsePeriod('2021-2024')).toBe('2021-2024');
+    expect(code(() => parsePeriod('2024-2021'))).toBe('unknown_period');
+    expect(code(() => parsePeriod("2021-2024'; drop"))).toBe('unknown_period');
     expect(code(() => parsePeriod('2019'))).toBe('unknown_period');
   });
 });

@@ -11,10 +11,10 @@ describe('scope from URL', () => {
   it('defaults when absent', () => {
     expect(parseScopeParams(new URLSearchParams(''))).toEqual({ geo: 'ES', nace: 'B-S_X_O_S94', period: '2024', compare: ['ES', 'PT', 'NL', 'HU'] });
   });
-  it('compare > 6 is truncated to 6 with a console warning; duplicates and EU removed', () => {
+  it('compare > 10 is truncated to 10 with a console warning; duplicates and EU removed', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const s = parseScopeParams(new URLSearchParams('compare=pt,PT,NL,HU,AT,BE,DE,FR,EU27_2020'));
-    expect(s.compare).toEqual(['PT', 'NL', 'HU', 'AT', 'BE', 'DE']);
+    const s = parseScopeParams(new URLSearchParams('compare=pt,PT,NL,HU,AT,BE,DE,FR,IT,SE,DK,FI,EU27_2020'));
+    expect(s.compare).toEqual(['PT', 'NL', 'HU', 'AT', 'BE', 'DE', 'FR', 'IT', 'SE', 'DK']);
     expect(warn).toHaveBeenCalledOnce();
   });
   it('empty compare param means no compare countries', () => {
@@ -22,7 +22,8 @@ describe('scope from URL', () => {
   });
   it('unknown period falls back to default', () => {
     expect(parseScopeParams(new URLSearchParams('period=1999')).period).toBe('2024');
-    expect(parseScopeParams(new URLSearchParams('period=avg')).period).toBe('avg');
+    expect(parseScopeParams(new URLSearchParams('period=avg')).period).toBe('2021-2024');
+    expect(parseScopeParams(new URLSearchParams('period=2025-2022')).period).toBe('2022-2025');
   });
   it('rejects malformed codes', () => {
     expect(parseScopeParams(new URLSearchParams('geo=<script>&nace=a b')).geo).toBe('ES');

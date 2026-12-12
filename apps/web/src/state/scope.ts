@@ -1,11 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { DEFAULT_SCOPE, EU_AGGREGATE, MAX_COMPARE_COUNTRIES, PERIODS, type Period } from '@atlas/domain';
+import { DEFAULT_SCOPE, EU_AGGREGATE, MAX_COMPARE_COUNTRIES, PERIODS } from '@atlas/domain';
 
 export interface Scope {
   geo: string;
   nace: string;
-  period: Period;
+  /** Year 'YYYY' or absolute range 'YYYY-YYYY'. */
+  period: string;
   compare: string[];
 }
 
@@ -28,12 +29,30 @@ export function parseCompareList(raw: string | null): string[] {
 }
 
 /** Context scope from the URL; anything invalid falls back to DEFAULT_SCOPE. */
+export const YEARS = (PERIODS as readonly string[]).filter((x) => x !== 'avg');
+
+export function normalizePeriod(raw: string | null): string {
+  const v = (raw ?? '').toLowerCase().trim();
+  if (v === 'avg') return '2021-2024';
+  if (YEARS.includes(v)) return v;
+  const m = /^(\d{4})-(\d{4})$/.exec(v);
+  if (m && YEARS.includes(m[1]!) && YEARS.includes(m[2]!)) {
+    if (m[1] === m[2]) return m[1]!;
+    return m[1]! < m[2]! ? v : `${m[2]}-${m[1]}`;
+  }
+  return DEFAULT_SCOPE.period;
+}
+
+export const periodBounds = (p: string): [string, string] => {
+  const m = /^(\d{4})-(\d{4})$/.exec(p);
+  return m ? [m[1]!, m[2]!] : [p, p];
+};
+
 export function parseScopeParams(p: URLSearchParams): Scope {
-  const period = (p.get('period') ?? '').toLowerCase();
   return {
     geo: code(p.get('geo'), DEFAULT_SCOPE.country),
     nace: code(p.get('nace'), DEFAULT_SCOPE.nace),
-    period: (PERIODS as readonly string[]).includes(period) ? (period as Period) : (DEFAULT_SCOPE.period as Period),
+    period: normalizePeriod(p.get('period')),
     compare: parseCompareList(p.get('compare')),
   };
 }

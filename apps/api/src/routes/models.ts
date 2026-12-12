@@ -13,7 +13,7 @@ const Body = z
     scope: z.object({
       geo: z.string().max(24).optional(),
       nace: z.string().max(24).optional(),
-      period: z.string().max(8).optional(),
+      period: z.string().max(9).optional(),
       compare: z.array(z.string().max(24)).max(20).optional(),
     }),
     params: ScenarioParamsSchema,
@@ -52,6 +52,10 @@ export function modelRoutes({ pool }: Deps) {
       const qs = curveVolumes(params, res.breakEven);
       const geos = comparisonGeos({ geo, compare });
       const facts = await factsFor(pool, cat.snapshotId, geos, nace, period);
+      const perYear = (t: number | null, n: number) => (t === null ? null : t / n);
+      // Range turnover is a multi-year sum; the per-firm monthly benchmark needs one year's turnover.
+      const m = /^(\d{4})-(\d{4})$/.exec(period);
+      const years = m ? Number(m[2]) - Number(m[1]) + 1 : 1;
       const benchmarks = geos.map((g) => {
         const f = facts.get(g) ?? emptyFact(g, nace, period);
         const row = marketRow(f, ['margin', 'turnover', 'sbsEnterprises', 'avgTurn']);
@@ -60,7 +64,7 @@ export function modelRoutes({ pool }: Deps) {
           geo: g,
           margin,
           profitAtVolume: benchmarkProfit(params.volume, params.price, margin.value),
-          avgMonthlyTurnover: avgMonthlyTurnover(toNum(f.turnover), toNum(f.sbsEnterprises)),
+          avgMonthlyTurnover: avgMonthlyTurnover(perYear(toNum(f.turnover), years), toNum(f.sbsEnterprises)),
           curve: qs.map((q) => ({ q, profit: benchmarkProfit(q, params.price, margin.value) })),
         };
       });

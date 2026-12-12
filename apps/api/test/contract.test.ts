@@ -82,7 +82,7 @@ describe('markets', () => {
     expect(bad.res.headers.get('content-type')).toContain('application/problem+json');
     expect(bad.body.code).toBe('unknown_code');
     expect(bad.body.requestId).toBeTruthy();
-    const many = await get('/markets/summary?geo=ES&nace=I56&period=2024&compare=PT,NL,HU,AT,BE,DE,FR');
+    const many = await get('/markets/summary?geo=ES&nace=I56&period=2024&compare=PT,NL,HU,AT,BE,DE,FR,IT,SE,DK,FI');
     expect(many.res.status).toBe(400);
     expect(many.body.code).toBe('too_many_compare');
   });
