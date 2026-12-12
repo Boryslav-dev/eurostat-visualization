@@ -71,3 +71,6 @@ export function Value({ mv, digits }: { mv: MV | undefined; digits?: number }) {
     </span>
   );
 }
+
+/** Only http(s) links are rendered; anything else (javascript:, data:) yields no link. */
+export const safeHref = (u: string | null | undefined) => (u && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);

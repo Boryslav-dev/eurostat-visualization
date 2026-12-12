@@ -8,6 +8,7 @@ import { usePersistentState } from '../state/persist.ts';
 import { useScope } from '../state/scope.ts';
 import { PageHead } from './common.tsx';
 import { download } from './csv.ts';
+import { safeHref } from '../lib/format.tsx';
 
 type Kind = 'trends' | 'keyword_planner' | 'places_list';
 interface Batch { id: string; kind: Kind; file: string; importedAt: string; rows: Record<string, unknown>[]; meta: Record<string, unknown>; warnings: string[] }
@@ -331,7 +332,7 @@ export function LocalPage() {
                     <span className={`badge ${r.status === 'user_verified' ? 'ok' : 'warn'}`}>{r.status === 'user_verified' ? 'проверено пользователем' : 'не подтверждено'}</span>
                     <b>{r.companyName ?? '—'}</b>
                     <span className="muted">{r.country} {r.registrationNumber ?? ''}</span>
-                    {r.url && <a href={r.url} target="_blank" rel="noreferrer noopener">запись</a>}
+                    {safeHref(r.url) && <a href={safeHref(r.url)} target="_blank" rel="noreferrer noopener">запись</a>}
                     <span className="faint xs">{new Date(r.checkedAt).toLocaleDateString('ru-RU')}</span>
                   </div>
                 ))}

@@ -1,7 +1,7 @@
 import { fmtNum, fmtPct } from '@atlas/domain';
 import { useMeta, useQuality } from '../api/hooks.ts';
 import { periodLabel, ScreenFilters, Section, SelectField, States } from '../components/ui.tsx';
-import { reasonText, UNIT_LABEL } from '../lib/format.tsx';
+import { reasonText, safeHref, UNIT_LABEL } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { PageHead } from './common.tsx';
@@ -60,7 +60,7 @@ export function QualityPage() {
                       {d.releases.map((r) => (
                         <tr key={r.source + r.dataset}>
                           <td>
-                            <div className="small">{r.methodologyUrl ? <a href={r.methodologyUrl} target="_blank" rel="noreferrer noopener">{r.dataset}</a> : r.dataset}</div>
+                            <div className="small">{safeHref(r.methodologyUrl) ? <a href={safeHref(r.methodologyUrl)} target="_blank" rel="noreferrer noopener">{r.dataset}</a> : r.dataset}</div>
                             <div className="xs faint">{r.source}{r.label && r.label !== r.dataset ? ` · ${r.label}` : ''}</div>
                           </td>
                           <td className="r num">{fmtNum(r.rowCount)}</td>
