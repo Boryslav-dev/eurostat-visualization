@@ -1,0 +1,5 @@
+{"version":"2.0","class":"dataset","updated":"2026-01-01T00:00:00+0100",
+ "id":["geo","time"],"size":[2,2],
+ "dimension":{"geo":{"category":{"index":{"ES":0,"PT":1}}},"time":{"category":{"index":["2023","2024"]}}},
+ "value":{"0":1.5,"3":7},
+ "status":{"2":":","3":"p"}}

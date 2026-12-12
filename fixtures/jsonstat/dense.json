@@ -1,0 +1,5 @@
+{"version":"2.0","class":"dataset",
+ "id":["a","b","c"],"size":[1,2,3],
+ "dimension":{"a":{"category":{"index":{"x":0}}},"b":{"category":{"index":{"b0":0,"b1":1}}},"c":{"category":{"index":{"c0":0,"c1":1,"c2":2}}}},
+ "value":[0,1,2,3,null,5],
+ "status":["","","e","","",""]}

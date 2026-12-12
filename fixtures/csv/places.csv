@@ -1,0 +1,3 @@
+name,address,lat,lng,place_id,website,rating
+"Pizzeria Uno","Calle Mayor 1, Madrid",40.4168,-3.7038,ChIJabc,https://uno.example,4.5
+"=cmd()","Calle 2",40.42,-3.70,,,

@@ -17,7 +17,7 @@ export function databaseUrl(): string {
 export function getPool(url: string = databaseUrl()): pg.Pool {
   let pool = pools.get(url);
   if (!pool) {
-    const needsSsl = /sslmode=require|neon\.tech/.test(url);
+    const needsSsl = requiresTls(url);
     pool = new pg.Pool({
       connectionString: url,
       max: Number(process.env.PG_POOL_MAX ?? 5),
@@ -32,6 +32,20 @@ export function getPool(url: string = databaseUrl()): pg.Pool {
     pools.set(url, pool);
   }
   return pool;
+}
+
+/**
+ * TLS is required for every non-local host unless explicitly disabled with sslmode=disable
+ * (or PGSSLMODE=disable). Local hosts (localhost, 127.0.0.1, ::1, docker service names without dots) default to plain TCP.
+ */
+export function requiresTls(url: string): boolean {
+  const u = new URL(url);
+  const mode = u.searchParams.get('sslmode') ?? process.env.PGSSLMODE ?? null;
+  if (mode === 'disable') return false;
+  if (mode === 'require' || mode === 'verify-full' || mode === 'verify-ca') return true;
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  const local = host === 'localhost' || host === '127.0.0.1' || host === '::1' || !host.includes('.');
+  return !local;
 }
 
 /** Convert a pg numeric (string) to a JS number; null stays null. */
