@@ -35,6 +35,7 @@ export const METRIC_DEFS: MetricDef[] = [
   { code: 'sbs.size.employed', unit: 'persons', description: 'Persons employed by size class', min: 0 },
   { code: 'sts.real_index', unit: 'index', description: 'STS volume index, annual' },
   { code: 'sts.monthly_index', unit: 'index', description: 'STS volume index, monthly' },
+  { code: 'sts.turnover_index', unit: 'index', description: 'STS nominal turnover index (not a volume measure)' },
   { code: 'reg.active', unit: 'enterprises', description: 'Active enterprises, NUTS 3', min: 0 },
   { code: 'reg.births', unit: 'enterprises', description: 'Enterprise births, NUTS 3', min: 0 },
   { code: 'reg.deaths', unit: 'enterprises', description: 'Enterprise deaths, NUTS 3', min: 0 },
