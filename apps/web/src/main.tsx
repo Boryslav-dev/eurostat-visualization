@@ -15,6 +15,10 @@ import { RegulationPage } from './pages/regulation.tsx';
 import { ModelPage } from './pages/model.tsx';
 import { LocalPage } from './pages/local.tsx';
 import { QualityPage } from './pages/quality.tsx';
+import { PulsePage } from './pages/pulse.tsx';
+import { CostsPage } from './pages/costs.tsx';
+import { TourismPage } from './pages/tourism.tsx';
+import { ProfilePage } from './pages/profile.tsx';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -28,7 +32,11 @@ const router = createBrowserRouter([
       { path: 'compare', element: <ComparePage /> },
       { path: 'screener', element: <ScreenerPage /> },
       { path: 'regions', element: <RegionsPage /> },
+      { path: 'pulse', element: <PulsePage /> },
       { path: 'demand', element: <DemandPage /> },
+      { path: 'costs', element: <CostsPage /> },
+      { path: 'tourism', element: <TourismPage /> },
+      { path: 'profile', element: <ProfilePage /> },
       { path: 'regulation', element: <RegulationPage /> },
       { path: 'model', element: <ModelPage /> },
       { path: 'local', element: <LocalPage /> },

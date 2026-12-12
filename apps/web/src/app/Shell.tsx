@@ -7,10 +7,10 @@ import { periodBounds, useScope, YEARS } from '../state/scope.ts';
 import { Guide } from './Guide.tsx';
 
 export const TAB_GROUPS = [
-  { label: 'Рынки', tabs: [ ['overview', 'Обзор'], ['compare', 'Сравнение'], ['screener', 'Поиск ниш'], ['regions', 'Регионы'] ] },
-  { label: 'Среда', tabs: [ ['demand', 'Спрос и динамика'], ['regulation', 'Налоги и труд'] ] },
-  { label: 'Проект', tabs: [ ['model', 'Экономика проекта'], ['local', 'Локальная проверка'] ] },
-  { label: 'Данные', tabs: [ ['quality', 'Качество и источники'] ] },
+  { label: 'Рынки', tabs: [ ['overview', 'Обзор'], ['compare', 'Сравнение'], ['screener', 'Поиск ниш'], ['regions', 'Регионы'], ['pulse', 'Пульс рынка'] ] },
+  { label: 'Среда', tabs: [ ['demand', 'Спрос'], ['costs', 'Издержки'], ['tourism', 'Туризм'], ['regulation', 'Налоги и труд'] ] },
+  { label: 'Проект', tabs: [ ['model', 'Экономика'], ['local', 'Локальная проверка'], ['profile', 'Профиль (PDF)'] ] },
+  { label: 'Данные', tabs: [ ['quality', 'Качество данных'] ] },
 ] as const;
 
 function Context() {

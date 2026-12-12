@@ -13,6 +13,8 @@ export const UNIT_LABEL: Record<string, string> = {
   eur_per_hour: '€/час',
   eur_per_month: '€/мес.',
   orders: 'заказов',
+  eur_per_kwh: '€/кВт·ч',
+  nights: 'ночёвок',
 };
 
 const REASON: Record<string, string> = {
@@ -44,6 +46,14 @@ export function fmtValue(v: number | null | undefined, unit: Unit | string): str
       return fmtEur(v, Math.abs(v) < 100 ? 2 : 0);
     case 'eur_per_hour':
       return fmtEur(v, 2);
+    case 'nights':
+      if (Math.abs(v) >= 1e9) return `${fmtNum(v / 1e9, 2)} млрд`;
+      if (Math.abs(v) >= 1e6) return `${fmtNum(v / 1e6, 1)} млн`;
+      return fmtNum(v, 0);
+    case 'pp':
+      return `${fmtNum(v, 1)} п. п.`;
+    case 'eur_per_kwh':
+      return `${fmtNum(v, 3)} €`;
     case 'per_1000':
     case 'index':
       // Small non-zero values must not round to "0,0" (that reads as a real zero).
@@ -70,11 +80,17 @@ export function Value({ mv, digits, metric, bench, refLabel }: { mv: MV | undefi
   const tip = [t.why, `Период: ${mv.period}`, src && `Источник: ${src}`, mv.flags.length ? `Флаги: ${flagsText(mv.flags)}` : ''].filter(Boolean).join('\n');
   return (
     <span className={`v num${t.tone ? ` tone-${t.tone}` : ''}`} title={tip}>
-      {t.tone && <span className="tone-mark" aria-label={t.tone === 'pos' ? 'лучше' : 'хуже'}>{t.tone === 'pos' ? '▲' : '▼'}</span>}
+      {t.tone && <span className="tone-mark" aria-label={t.tone === 'pos' ? 'лучше' : 'хуже'}>{t.dir === 'up' ? '▲' : '▼'}</span>}
       {text}
       {mv.flags.length > 0 && <span className="flagmark">{mv.flags.join('')}</span>}
     </span>
   );
+}
+
+/** Plain number rendered through Value (н/д for null, optional toning). */
+export function Num({ v, unit, metric, bench, refLabel, period = '' }: { v: number | null | undefined; unit: Unit | string; metric?: string; bench?: number | null; refLabel?: string; period?: string }) {
+  const mv = { value: v ?? null, unit, quality: v == null ? 'missing' : 'published', flags: [], reason: v == null ? 'missing' : null, period, provenance: null } as unknown as MV;
+  return <Value mv={mv} metric={metric} bench={bench} refLabel={refLabel} />;
 }
 
 /** Only http(s) links are rendered; anything else (javascript:, data:) yields no link. */

@@ -6,6 +6,7 @@ import { fmtValue } from '../lib/format.tsx';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
 import { linesOption, PageHead, seriesNote } from './common.tsx';
+import { MarketSizeSection } from './marketSize.tsx';
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const AGE: Record<string, string> = { TOTAL: 'Всё население', 'Y15-64': '15–64 лет', Y_GE65: '65 лет и старше' };
@@ -106,6 +107,9 @@ export function DemandPage() {
           );
         }}
       </States>
+      <div style={{ marginTop: 16 }}>
+        <MarketSizeSection />
+      </div>
     </>
   );
 }

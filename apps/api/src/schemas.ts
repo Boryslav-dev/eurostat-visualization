@@ -40,8 +40,8 @@ const q = (name: string, description: string, example?: string) =>
 export const ScopeQuery = z.object({
   geo: q('geo', 'Код страны (ISO, EU27_2020)', 'ES'),
   nace: q('nace', 'Код NACE Rev. 2', 'I56'),
-  period: q('period', '2021…2025 или avg (2021–2024)', '2024'),
-  compare: q('compare', 'Страны сравнения через запятую, не более 6', 'PT,NL'),
+  period: q('period', 'Год 2021…2025 или диапазон YYYY-YYYY', '2024'),
+  compare: q('compare', 'Страны сравнения через запятую, не более 10', 'PT,NL'),
 });
 
 export const CompareQuery = z.object({

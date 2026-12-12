@@ -20,7 +20,9 @@ export type Unit =
   | 'index'
   | 'orders'
   | 'eur_per_month'
-  | 'eur_per_hour';
+  | 'eur_per_hour'
+  | 'eur_per_kwh'
+  | 'nights';
 
 export type Quality = 'published' | 'estimated' | 'provisional' | 'excluded' | 'missing';
 

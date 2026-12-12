@@ -1104,3 +1104,184 @@ table.dt {
   font-size: 0.45em;
   vertical-align: 0.35em;
 }
+
+/* ---------- Profile one-pager ---------- */
+.profile {
+  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pf-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pf-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 10px;
+}
+.pf-head h1 {
+  font-size: var(--fs-2xl);
+  line-height: 1.15;
+}
+.pf-head p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+}
+.pf-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.pf-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pf-block {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 12px 14px;
+  break-inside: avoid;
+}
+.pf-block h2 {
+  font-size: var(--fs-md);
+  margin: 0;
+}
+.pf-sub {
+  margin: 2px 0 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.pf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.pf-table td,
+.pf-table th {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.pf-table th {
+  font-weight: 500;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  text-align: left;
+}
+.pf-table td + td,
+.pf-table th + th {
+  padding-left: 10px;
+}
+.pf-table .r {
+  text-align: right;
+  white-space: nowrap;
+}
+.pf-table tr:last-child td {
+  border-bottom: 0;
+}
+.pf-foot {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .pf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pf-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .pf-meta {
+    align-items: flex-start;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff;
+  }
+  .shell {
+    display: block;
+    height: auto;
+  }
+  .header,
+  .tabs,
+  .sidebar,
+  .sheet-bar,
+  .overlay,
+  .no-print {
+    display: none !important;
+  }
+  .body,
+  .body.collapsed {
+    display: block;
+  }
+  .main {
+    overflow: visible;
+    padding: 0;
+  }
+  .profile {
+    max-width: none;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .pf-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .pf-col {
+    gap: 8px;
+  }
+  .pf-head {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .pf-meta {
+    align-items: flex-end;
+  }
+  .pf-head h1 {
+    font-size: 20px;
+  }
+  .pf-block {
+    padding: 8px 10px;
+  }
+  .pf-table {
+    font-size: 11px;
+  }
+  .pf-table td,
+  .pf-table th {
+    padding: 2px 0;
+  }
+  .tone-pos,
+  .tone-neg {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

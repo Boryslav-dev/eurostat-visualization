@@ -8,6 +8,7 @@ import { newRouter, type Deps } from './router.ts';
 import { demandRoutes } from './routes/demand.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { healthRoutes } from './routes/health.ts';
+import { insightRoutes } from './routes/insights.ts';
 import { integrationRoutes } from './routes/integrations.ts';
 import { marketsRoutes } from './routes/markets.ts';
 import { metaRoutes } from './routes/meta.ts';
@@ -49,6 +50,7 @@ export function createApp(deps: Deps) {
     opportunityRoutes,
     regionRoutes,
     demandRoutes,
+    insightRoutes,
     regulationRoutes,
     modelRoutes,
     qualityRoutes,

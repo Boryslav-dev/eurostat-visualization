@@ -66,6 +66,12 @@ const STS_VOLUME: Record<string, string> = { inpr: 'PRD', sepr: 'PRD', trtu: 'VO
 
 const num = (v: number | null, f = 1) => (v === null ? null : v * f);
 
+/** Non-catalogue codes (Eurostat NACE groups, COICOP, PPP categories) travel in dims.code, not classCode. */
+const RB_NACE = ['B-S_X_O_S94', 'B-E', 'F', 'G', 'H', 'I', 'J', 'K-N', 'P-S_X_S94'];
+export const HICP_CODES = ['CP00', 'CP01', 'CP1111', 'CP112', 'CP1211', 'CP0732', 'CP096'];
+const COUNTRY_SET = new Set<string>(COUNTRY_CODES);
+const nonCls = { classCode: null, classification: null } as const;
+
 export const FAMILIES: Record<string, FamilySpec> = {
   sbs: {
     required: { indic_sbs: Object.keys(SBS) },
@@ -129,6 +135,69 @@ export const FAMILIES: Record<string, FamilySpec> = {
       };
     },
   },
+  pulse: {
+    required: { indic_bt: ['REG', 'BKRT'] },
+    requests: ({ geos, sinceYear }) => [
+      { dataset: 'sts_rb_q', label: 'sts_rb_q', params: { geo: geos.map(toEurostatGeo), unit: 'I21', s_adj: ['NSA', 'SCA'], indic_bt: ['REG', 'BKRT'], nace_r2: RB_NACE, sinceTimePeriod: `${sinceYear - 1}-Q1` } },
+    ],
+    map: (r) => ({
+      ...nonCls,
+      metric: r.coords.indic_bt === 'REG' ? 'pulse.registrations' : 'pulse.bankruptcies',
+      unit: 'index',
+      value: r.value,
+      geo: fromEurostatGeo(r.coords.geo!),
+      freq: 'Q',
+      period: r.coords.time!,
+      adjustment: r.coords.s_adj!,
+      baseYear: 2021,
+      dims: { code: r.coords.nace_r2! },
+    }),
+  },
+  prices: {
+    required: {},
+    requests: ({ geos, sinceYear }): FamilyRequest[] => [
+      { dataset: 'prc_hicp_aind', label: 'prc_hicp_aind', params: { geo: geos.map(toEurostatGeo), unit: 'INX_A_AVG', coicop: HICP_CODES, sinceTimePeriod: String(sinceYear) } },
+      { dataset: 'lc_lci_r2_a', label: 'lc_lci_r2_a', params: { geo: geos.map(toEurostatGeo), unit: 'I20', lcstruct: 'D1_D4_MD5', sinceTimePeriod: String(sinceYear) } },
+      { dataset: 'nrg_pc_205', label: 'nrg_pc_205', params: { geo: geos.map(toEurostatGeo), siec: 'E7000', nrg_cons: 'MWH20-499', tax: 'X_VAT', currency: 'EUR', unit: 'KWH', sinceTimePeriod: `${sinceYear}-S1` } },
+    ],
+    map: (r, dataset) => {
+      const base = { ...nonCls, geo: fromEurostatGeo(r.coords.geo!), value: r.value, period: r.coords.time! };
+      if (dataset === 'prc_hicp_aind') return { ...base, metric: 'price.hicp', unit: 'index', freq: 'A', dims: { code: r.coords.coicop! } };
+      if (dataset === 'lc_lci_r2_a') return { ...base, metric: 'cost.labour_index', unit: 'index', freq: 'A', baseYear: 2020, dims: { code: r.coords.nace_r2! } };
+      return { ...base, metric: 'cost.electricity', unit: 'eur_per_kwh', freq: 'S', dims: { code: 'MWH20-499' } };
+    },
+  },
+  ppp: {
+    required: {},
+    requests: ({ geos, sinceYear }) => [
+      { dataset: 'prc_ppp_ind', label: 'prc_ppp_ind', params: { geo: geos.map(toEurostatGeo), na_item: ['PLI_EU27_2020', 'VI_PPS_EU27_2020_HAB'], ppp_cat: ['GDP', 'A01'], sinceTimePeriod: String(sinceYear) } },
+    ],
+    map: (r) => ({
+      ...nonCls,
+      metric: r.coords.na_item === 'PLI_EU27_2020' ? 'ppp.pli' : 'ppp.volume_pc',
+      unit: 'index',
+      value: r.value,
+      geo: fromEurostatGeo(r.coords.geo!),
+      freq: 'A',
+      period: r.coords.time!,
+      dims: { code: r.coords.ppp_cat! },
+    }),
+  },
+  tourism: {
+    required: {},
+    requests: ({ geos, sinceYear }): FamilyRequest[] => [
+      { dataset: 'tour_occ_nim', label: 'tour_occ_nim', params: { geo: geos.map(toEurostatGeo), c_resid: ['TOTAL', 'FOR'], unit: 'NR', nace_r2: 'I551-I553', sinceTimePeriod: `${sinceYear - 2}-01` } },
+      { dataset: 'tour_occ_nin3', label: 'tour_occ_nin3', params: { c_resid: 'TOTAL', unit: ['NR', 'P_THAB'], nace_r2: 'I551-I553', sinceTimePeriod: String(sinceYear) } },
+    ],
+    map: (r, dataset) => {
+      if (dataset === 'tour_occ_nim') {
+        return { ...nonCls, metric: 'tour.nights', unit: 'nights', value: r.value, geo: fromEurostatGeo(r.coords.geo!), freq: 'M', period: r.coords.time!, dims: { code: r.coords.c_resid! } };
+      }
+      const g = r.coords.geo!;
+      if (!/^[A-Z]{2}[0-9A-Z]{3}$/.test(g) || !COUNTRY_SET.has(fromEurostatGeo(g.slice(0, 2)))) return null;
+      return { ...nonCls, metric: 'tour.region', unit: r.coords.unit === 'NR' ? 'nights' : 'per_1000', value: r.value, geo: g, freq: 'A', period: r.coords.time!, dims: { code: r.coords.unit! } };
+    },
+  },
   regions: {
     required: {},
     requests: ({ geos, sinceYear, regionsByCountry }): FamilyRequest[] =>
@@ -147,7 +216,7 @@ export const FAMILIES: Record<string, FamilySpec> = {
   },
 };
 
-export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts'];
+export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism'];
 export const ALL_FAMILIES = Object.keys(FAMILIES);
 export const DEFAULT_GEOS = GEOS;
 export { years };

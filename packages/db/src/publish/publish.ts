@@ -14,6 +14,7 @@ export const POINT_METRICS = [
   'tax.cit', 'tax.cit_dividend', 'tax.vat', 'tax.oecd_wedge', 'tax.low_wage_wedge',
   'eib.demand', 'eib.skills', 'eib.energy', 'eib.digital', 'eib.labor', 'eib.business', 'eib.transport', 'eib.finance', 'eib.uncertainty',
   'dig.dii_pct', 'conc.cr4_employment', 'bd.s1', 'bd.s3', 'bd.s5',
+  'pulse.registrations', 'pulse.bankruptcies', 'price.hicp', 'cost.labour_index', 'cost.electricity', 'ppp.pli', 'ppp.volume_pc', 'tour.nights', 'tour.region',
 ];
 
 export interface PointRow {
@@ -39,7 +40,7 @@ export function buildPoints(ix: ObsIndex): { points: PointRow[]; issues: Publish
   for (const metric of POINT_METRICS) {
     for (const s of ix.series(metric)) {
       const kind = pointKind(metric, s.adjustment);
-      const code = s.cls ?? s.dims.age ?? '-';
+      const code = s.cls ?? s.dims.age ?? s.dims.code ?? '-';
       for (const [period, p] of s.points) {
         if (p.quality === 'excluded') continue;
         put({ kind, geo: s.geo, code, period, value: p.value, flags: p.flags.join(''), dataset: p.source === LEGACY_SOURCE_ID ? `${LEGACY_SOURCE_ID}/${p.dataset}` : p.dataset, unit: null, meta: {} });

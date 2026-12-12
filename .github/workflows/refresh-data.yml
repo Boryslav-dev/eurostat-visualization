@@ -1,0 +1,45 @@
+name: Refresh data
+
+# Loads fresh Eurostat data into the production database and publishes a new snapshot.
+# Needs one repository secret: DATABASE_URL (Neon connection string, preferably the unpooled one).
+on:
+  workflow_dispatch:
+    inputs:
+      families:
+        description: 'Eurostat families: default | all | comma list (sbs,bd,pop,sts,pulse,prices,ppp,tourism,regions)'
+        required: false
+        default: default
+  schedule:
+    - cron: '0 5 6 * *' # 6th of every month, 05:00 UTC
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Check secret
+        run: test -n "$DATABASE_URL" || (echo "::error::Repository secret DATABASE_URL is not set" && exit 1)
+      - run: pnpm atlas migrate
+      - name: Ingest Eurostat
+        env:
+          FAM: ${{ github.event.inputs.families || 'default' }}
+        run: |
+          if ! printf '%s' "$FAM" | grep -Eq '^[a-z]+(,[a-z]+)*$'; then echo "::error::families must be a comma list of lowercase names"; exit 1; fi
+          if [ "$FAM" = "default" ]; then pnpm atlas ingest:eurostat; else pnpm atlas ingest:eurostat --family "$FAM"; fi
+      - run: pnpm atlas publish
+      - run: pnpm atlas status

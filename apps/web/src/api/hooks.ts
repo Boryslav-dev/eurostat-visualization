@@ -3,6 +3,10 @@ import type { ScenarioParams } from '@atlas/domain';
 import type { Scope } from '../state/scope.ts';
 import { api, qs, type Params } from './client.ts';
 import type {
+  Costs,
+  MarketSize,
+  Pulse,
+  Tourism,
   Boundaries,
   ComparePage,
   Demand,
@@ -41,6 +45,10 @@ function usePost<T>(path: string, body: unknown, enabled = true) {
 
 const scopeParams = (s: Scope) => ({ geo: s.geo, nace: s.nace, period: s.period, compare: s.compare.join(',') });
 
+export const usePulse = (s: Scope) => useGet<Pulse>('/pulse', { ...scopeParams(s), period: undefined });
+export const useCosts = (s: Scope) => useGet<Costs>('/costs', { ...scopeParams(s), period: undefined });
+export const useMarketSize = (s: Scope) => useGet<MarketSize>('/market-size', { nace: s.nace, period: s.period });
+export const useTourism = (s: Scope) => useGet<Tourism>('/tourism', { geo: s.geo, compare: s.compare.join(',') });
 export const useMeta = () => useGet<Meta>('/meta', {}, { staleTime: 30 * 60_000 });
 export const useSummary = (s: Scope) => useGet<Summary>('/markets/summary', scopeParams(s));
 export const useCompare = (p: { mode: 'country' | 'sector'; geo: string; nace: string; period: string; sort: string; dir: 'asc' | 'desc'; limit?: number; cursor?: string | null }) =>

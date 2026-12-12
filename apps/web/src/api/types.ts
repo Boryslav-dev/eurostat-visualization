@@ -217,3 +217,38 @@ export interface Problem {
   code: string;
   requestId?: string;
 }
+
+export interface Pulse {
+  snapshotId: string;
+  geo: string;
+  nace: string;
+  group: { code: string; label: string; exact: boolean };
+  series: { geo: string; registrations: { adjustment: string | null; points: Point[] }; bankruptcies: { adjustment: string | null; points: Point[] } }[];
+  table: { geo: string; period: string; regYoY: number | null; bkrYoY: number | null }[];
+}
+type Pt = { period: string; value: number | null };
+export interface Costs {
+  snapshotId: string;
+  priceIndex: { code: string; label: string; exact: boolean };
+  labourIndex: { code: string; label: string };
+  electricity: { band: string; label: string };
+  series: { geo: string; price: Pt[]; labour: Pt[]; electricity: Pt[]; electricityEurKwh: Point[] }[];
+  table: { geo: string; year: string; price: number | null; labour: number | null; electricity: number | null; pressure: number | null }[];
+  note: string;
+}
+export interface MarketSize {
+  snapshotId: string;
+  period: string;
+  perYear: boolean;
+  rows: { geo: string; turnover: number | null; population: number | null; turnPc: number | null; pli: number | null; turnPcPps: number | null; gdpPcPps: number | null; aicPcPps: number | null; pppYear: string | null }[];
+  note: string;
+}
+export interface Tourism {
+  snapshotId: string;
+  country: string;
+  monthly: { geo: string; total: Point[]; foreign: Point[] }[];
+  seasonality: { geo: string; year: string | null; months: (number | null)[] }[];
+  table: { geo: string; year: string; nights: number; perCapita: number | null; foreignShare: number | null; yoy: number | null; vs2019: number | null }[];
+  regions: { year: string | null; rows: { nuts: string; name: string; nights: number | null; perThousand: number | null }[] };
+  note: string;
+}

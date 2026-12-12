@@ -7,10 +7,16 @@
  */
 export type Tone = 'pos' | 'neg' | null;
 
-type Rule = { kind: 'sign'; band: number } | { kind: 'ref'; better: 'higher' | 'lower'; band: number };
+type Rule = { kind: 'sign'; band: number; invert?: boolean } | { kind: 'ref'; better: 'higher' | 'lower'; band: number };
 
 const RULES: Record<string, Rule> = {
   netRate: { kind: 'sign', band: 0.5 },
+  regYoY: { kind: 'sign', band: 2 },
+  bkrYoY: { kind: 'sign', band: 2, invert: true },
+  pressure: { kind: 'sign', band: 2, invert: true },
+  tourYoY: { kind: 'sign', band: 1 },
+  aicPcPps: { kind: 'ref', better: 'higher', band: 0.1 },
+  gdpPcPps: { kind: 'ref', better: 'higher', band: 0.1 },
   realGrowth: { kind: 'sign', band: 1 },
   margin: { kind: 'ref', better: 'higher', band: 0.1 },
   birthRate: { kind: 'ref', better: 'higher', band: 0.1 },
@@ -22,20 +28,23 @@ const RULES: Record<string, Rule> = {
 };
 
 /** Neutral band, shown in tooltips so the threshold is never hidden. */
-export function toneOf(metric: string | undefined, v: number | null | undefined, ref?: number | null, refLabel = 'ЕС-27'): { tone: Tone; why: string } {
+/** Colour = good/bad; `dir` = direction of the value itself (▲ above zero / the reference, ▼ below). */
+export function toneOf(metric: string | undefined, v: number | null | undefined, ref?: number | null, refLabel = 'ЕС-27'): { tone: Tone; dir: 'up' | 'down' | null; why: string } {
   const rule = metric ? RULES[metric] : undefined;
-  if (!rule || v === null || v === undefined || !Number.isFinite(v)) return { tone: null, why: '' };
+  if (!rule || v === null || v === undefined || !Number.isFinite(v)) return { tone: null, dir: null, why: '' };
   if (rule.kind === 'sign') {
-    if (v > rule.band) return { tone: 'pos', why: 'Положительная динамика' };
-    if (v < -rule.band) return { tone: 'neg', why: 'Отрицательная динамика' };
-    return { tone: null, why: rule.band ? `В пределах нормы (±${rule.band})` : '' };
+    const up = rule.invert ? 'neg' : 'pos';
+    const down = rule.invert ? 'pos' : 'neg';
+    if (v > rule.band) return { tone: up, dir: 'up', why: rule.invert ? 'Рост — плохой знак' : 'Положительная динамика' };
+    if (v < -rule.band) return { tone: down, dir: 'down', why: rule.invert ? 'Снижение — хороший знак' : 'Отрицательная динамика' };
+    return { tone: null, dir: null, why: rule.band ? `В пределах нормы (±${rule.band})` : '' };
   }
-  if (ref === null || ref === undefined || !Number.isFinite(ref) || ref <= 0) return { tone: null, why: '' };
+  if (ref === null || ref === undefined || !Number.isFinite(ref) || ref <= 0) return { tone: null, dir: null, why: '' };
   const diff = v / ref - 1;
   const pct = Math.round(Math.abs(diff) * 100);
-  if (Math.abs(diff) <= rule.band) return { tone: null, why: `В пределах нормы: ±${Math.round(rule.band * 100)}% от ${refLabel}` };
+  if (Math.abs(diff) <= rule.band) return { tone: null, dir: null, why: `В пределах нормы: ±${Math.round(rule.band * 100)}% от ${refLabel}` };
   const good = rule.better === 'higher' ? diff > 0 : diff < 0;
-  return { tone: good ? 'pos' : 'neg', why: `${diff > 0 ? 'Выше' : 'Ниже'} ${refLabel} на ${pct}% — ${good ? 'лучше' : 'хуже'}` };
+  return { tone: good ? 'pos' : 'neg', dir: diff > 0 ? 'up' : 'down', why: `${diff > 0 ? 'Выше' : 'Ниже'} ${refLabel} на ${pct}% — ${good ? 'лучше' : 'хуже'}` };
 }
 
 /** Median of the non-null values: a robust "typical" reference inside one list. */
