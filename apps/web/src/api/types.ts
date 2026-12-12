@@ -320,6 +320,8 @@ export interface MarketTypeCard {
   tone: 'good' | 'warn' | 'neutral' | 'bad';
   matched: number;
   available: number;
+  eligible: boolean;
+  note: string | null;
   criteria: { label: string; tone: 'good' | 'bad' | 'neutral'; status: 'yes' | 'no' | 'na'; detail: string }[];
 }
 type Pts = { period: string; value: number | null }[];

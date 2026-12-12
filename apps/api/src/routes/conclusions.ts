@@ -51,7 +51,7 @@ const median = (xs: number[]) => {
 /** "на 12% выше, чем в ЕС-27" — within ±3% counts as "на уровне". */
 function vsRef(v: number | null | undefined, r: number | null | undefined, refIn: string) {
   const q = ratio(v, r);
-  if (q === null) return '';
+  if (q === null) return `сравнить ${refIn} не с чем`;
   const d = 100 * (q - 1);
   if (Math.abs(d) < 3) return `на уровне ${refIn}`;
   return `на ${fmtNum(Math.abs(d), 0)}% ${d > 0 ? 'выше' : 'ниже'}, чем ${refIn}`;
@@ -247,8 +247,9 @@ export function conclusionRoutes({ pool }: Deps) {
       const xLevel = level(P.death_rate, R.death_rate, 0.1);
       const st = (cond: boolean | null): Status => (cond === null ? 'na' : cond ? 'yes' : 'no');
       // Overheating = the number of firms grows faster than real demand. High births with equally high closures is churn, not entry.
+      // A shrinking firm count is never "many new competitors", even when demand shrinks faster.
       const manyNew =
-        firmsCagr !== null && demandCagr !== null ? firmsCagr > demandCagr + 1 : bLevel === null || !ok(P.net_rate) ? null : bLevel === 'high' && P.net_rate > 0;
+        firmsCagr !== null && demandCagr !== null ? firmsCagr > 0 && firmsCagr > demandCagr + 1 : bLevel === null || !ok(P.net_rate) ? null : bLevel === 'high' && P.net_rate > 0;
 
       const dGrowth = `реальный объём рынка ${sgn(demandCagr)} в год${demandSpan ? ` (${demandSpan.from}–${demandSpan.to})` : ''}`;
       const dMargin = `маржа ${pct(P.margin)} (${refLabel} ${pct(R.margin)})`;
@@ -264,6 +265,8 @@ export function conclusionRoutes({ pool }: Deps) {
           key: 'promising',
           label: 'Перспективный рынок',
           tone: 'good',
+          core: ['Высокая маржа', 'Мало конкурентов'],
+          gate: growthNeg !== 'yes',
           criteria: [
             { label: 'Высокий рост спроса', tone: 'good', status: growthHigh, detail: dGrowth },
             { label: 'Высокая маржа', tone: 'good', status: st(mLevel && mLevel === 'high'), detail: dMargin },
@@ -275,6 +278,8 @@ export function conclusionRoutes({ pool }: Deps) {
           key: 'overheated',
           label: 'Перегретый рынок',
           tone: 'warn',
+          core: ['Снижение маржи', 'Много новых конкурентов'],
+          gate: growthHigh !== 'no',
           criteria: [
             { label: 'Высокий рост спроса', tone: 'good', status: growthHigh, detail: dGrowth },
             { label: 'Снижение маржи', tone: 'bad', status: st(marginDelta === null ? null : marginDelta <= -1), detail: dMarginTrend },
@@ -286,6 +291,8 @@ export function conclusionRoutes({ pool }: Deps) {
           key: 'mature',
           label: 'Зрелый рынок',
           tone: 'neutral',
+          core: ['Незначительный рост спроса', 'Стабильная маржа'],
+          gate: true,
           criteria: [
             { label: 'Незначительный рост спроса', tone: 'neutral', status: growthModest, detail: dGrowth },
             { label: 'Стабильная маржа', tone: 'good', status: st(marginDelta === null ? null : Math.abs(marginDelta) < 1), detail: dMarginTrend },
@@ -297,6 +304,8 @@ export function conclusionRoutes({ pool }: Deps) {
           key: 'stagnating',
           label: 'Стагнирующий рынок',
           tone: 'bad',
+          core: ['Падение спроса', 'Низкая маржа'],
+          gate: growthHigh !== 'yes',
           criteria: [
             { label: 'Падение спроса', tone: 'bad', status: growthNeg, detail: dGrowth },
             { label: 'Низкая маржа', tone: 'bad', status: st(mLevel && mLevel === 'low'), detail: dMargin },
@@ -304,10 +313,26 @@ export function conclusionRoutes({ pool }: Deps) {
             { label: 'Мало новых участников', tone: 'neutral', status: st(bLevel && bLevel === 'low'), detail: dBirth },
           ],
         },
-      ].map((x) => ({ ...x, matched: x.criteria.filter((k) => k.status === 'yes').length, available: x.criteria.filter((k) => k.status !== 'na').length }));
-      const ranked = [...types].sort((a, b) => b.matched - a.matched || b.matched / Math.max(1, b.available) - a.matched / Math.max(1, a.available));
-      const top = ranked[0]!;
-      const second = ranked[1]!;
+      ].map(({ core, gate, ...x }) => ({
+        ...x,
+        matched: x.criteria.filter((k) => k.status === 'yes').length,
+        available: x.criteria.filter((k) => k.status !== 'na').length,
+        // A type needs one of its own defining signs (not only signs it shares with another type) and no contradiction:
+        // an "overheated" market with falling demand or a "stagnating" one with fast growth is not that type.
+        eligible: gate && x.criteria.some((k) => core.includes(k.label) && k.status === 'yes'),
+        note: !gate
+          ? x.key === 'overheated'
+            ? 'Не засчитан: спрос не растёт, а перегрев бывает только на растущем рынке.'
+            : x.key === 'stagnating'
+              ? 'Не засчитан: спрос быстро растёт.'
+              : 'Не засчитан: спрос падает.'
+          : x.criteria.some((k) => core.includes(k.label) && k.status === 'yes')
+            ? null
+            : `Не засчитан: не совпал ни один из ключевых признаков (${core.join(' / ').toLowerCase()}).`,
+      }));
+      const ranked = types.filter((x) => x.eligible).sort((a, b) => b.matched - a.matched || b.matched / Math.max(1, b.available) - a.matched / Math.max(1, a.available));
+      const top = ranked[0];
+      const second = ranked[1];
       const enoughData = types.filter((x) => x.available >= 3).length >= 3;
       const marketType = !enoughData
         ? {
@@ -319,9 +344,9 @@ export function conclusionRoutes({ pool }: Deps) {
                 ? 'Годовая структурная статистика (фирмы, маржа, выживаемость) за 2025 год ещё не опубликована Eurostat — выберите период по 2024 год.'
                 : 'Для этой отрасли и страны опубликовано слишком мало показателей, чтобы определить тип рынка.',
           }
-        : top.matched >= 3
+        : top && top.matched >= 3
           ? { key: top.key, label: top.label, confidence: 'high', summary: `${top.matched} из 4 признаков совпадают.` }
-          : top.matched === 2 && second.matched < 2
+          : top && top.matched === 2 && (second?.matched ?? 0) < 2
             ? { key: top.key, label: `Скорее ${top.label.toLowerCase()}`, confidence: 'medium', summary: '2 из 4 признаков совпадают — сигнал слабый, смотрите карточки ниже.' }
             : { key: 'mixed', label: 'Смешанные сигналы', confidence: 'low', summary: 'Ни один тип рынка не подтверждается большинством признаков: у отрасли есть черты разных типов.' };
 
@@ -356,7 +381,7 @@ export function conclusionRoutes({ pool }: Deps) {
         text:
           tppsGeo === null
             ? 'Нет оборота отрасли или уровня цен за этот период.'
-            : `На одного жителя приходится ${eur(tppsGeo)} оборота отрасли в год с поправкой на уровень цен — ${vsRef(tppsGeo, tppsRef, refIn)}. Покупательная способность жителей (потребление на человека): ${num(aic(geo)?.value, 0)} при ЕС = 100.`,
+            : `На одного жителя приходится ${eur(tppsGeo)} оборота отрасли в год с поправкой на уровень цен — ${vsRef(tppsGeo, tppsRef, refIn)}${TOURISM_LINKED.test(nace) ? ' (в оборот входят и траты туристов)' : ''}. Покупательная способность жителей (потребление на человека): ${num(aic(geo)?.value, 0)} при ЕС = 100.`,
         facts: [
           { label: 'Оборот на жителя, ППС', value: eur(tppsGeo), ref: eur(tppsRef) },
           { label: 'Потребление на жителя, ЕС = 100', value: num(aic(geo)?.value, 0), ref: '100' },
@@ -434,7 +459,7 @@ export function conclusionRoutes({ pool }: Deps) {
           group: 'Спрос',
           title: 'Сезонность',
           verdict: lossMonths && lossMonths.length >= 3 ? 'bad' : amp !== null && amp < 1.25 ? 'good' : 'neutral',
-          headline: amp !== null && amp < 1.25 ? 'Спрос ровный весь год' : lossMonths && lossMonths.length >= 3 ? `${lossMonths.length} ${plural(lossMonths.length, 'слабый месяц', 'слабых месяца', 'слабых месяцев')} в году` : 'Заметные сезонные колебания',
+          headline: lossMonths && lossMonths.length >= 3 ? `${lossMonths.length} ${plural(lossMonths.length, 'убыточный месяц', 'убыточных месяца', 'убыточных месяцев')} в году (оценка)` : amp !== null && amp < 1.25 ? 'Спрос ровный весь год' : 'Заметные сезонные колебания',
           text: `Пик — ${MONTHS[peak]} (${fmtNum(max, 0)}% от среднего месяца), минимум — ${MONTHS[low]} (${fmtNum(min, 0)}%). ${
             lossMonths === null
               ? ''
@@ -454,8 +479,8 @@ export function conclusionRoutes({ pool }: Deps) {
         key: 'competition',
         group: 'Конкуренция',
         title: 'Сколько конкурентов',
-        verdict: dLevel === null ? 'na' : dLevel === 'low' ? 'good' : dLevel === 'high' ? 'bad' : 'neutral',
-        headline: dLevel === null ? 'Нет данных о плотности' : dLevel === 'low' ? 'Конкурентов меньше обычного' : dLevel === 'high' ? 'Рынок насыщен конкурентами' : 'Обычная плотность конкурентов',
+        verdict: dLevel === null ? (ok(P.density) ? 'neutral' : 'na') : dLevel === 'low' ? 'good' : dLevel === 'high' ? 'bad' : 'neutral',
+        headline: dLevel === null ? (ok(P.density) ? `${num(P.density)} фирм на 1000 жителей, сравнения нет` : 'Нет данных о плотности') : dLevel === 'low' ? 'Конкурентов меньше обычного' : dLevel === 'high' ? 'Рынок насыщен конкурентами' : 'Обычная плотность конкурентов',
         text: `${num(P.density)} фирм на 1000 жителей — ${vsRef(P.density, R.density, refIn) || 'сравнения нет'}. ${
           firmsCagr !== null && demandCagr !== null
             ? `Число фирм ${sgn(firmsCagr)} в год, реальный объём рынка ${sgn(demandCagr)} в год: на одну фирму приходится ${realPerFirm! >= 0 ? 'всё больше' : 'всё меньше'} рынка (${sgn(realPerFirm)} в год).`
@@ -501,8 +526,8 @@ export function conclusionRoutes({ pool }: Deps) {
         key: 'survival',
         group: 'Конкуренция',
         title: 'Выживаемость новых фирм',
-        verdict: sLevel === null ? 'na' : sLevel === 'high' ? 'good' : sLevel === 'low' ? 'bad' : 'neutral',
-        headline: sLevel === null ? 'Нет данных о выживаемости' : sLevel === 'high' ? 'Новые фирмы держатся лучше обычного' : sLevel === 'low' ? 'Новые фирмы часто закрываются' : 'Обычная выживаемость',
+        verdict: sLevel === null ? (ok(P.s3) ? 'neutral' : 'na') : sLevel === 'high' ? 'good' : sLevel === 'low' ? 'bad' : 'neutral',
+        headline: sLevel === null ? (ok(P.s3) ? `Через 3 года живы ${pct(P.s3)} фирм, сравнения нет` : 'Нет данных о выживаемости') : sLevel === 'high' ? 'Новые фирмы держатся лучше обычного' : sLevel === 'low' ? 'Новые фирмы закрываются чаще обычного' : 'Обычная выживаемость',
         text: ok(P.s3)
           ? `Из фирм, открытых три года назад, работают ${pct(P.s3)} — ${vsRef(P.s3, R.s3, refIn)}. Значит, примерно ${fmtNum(100 - P.s3, 0)} из 100 новых фирм не доживают до 3 лет.`
           : 'Выживаемость опубликована только за 2024 год — выберите период, включающий 2024.',
@@ -544,16 +569,16 @@ export function conclusionRoutes({ pool }: Deps) {
         key: 'margin',
         group: 'Деньги',
         title: 'Рентабельность',
-        verdict: mLevel === null ? 'na' : mLevel === 'low' ? 'bad' : falling ? (mLevel === 'high' ? 'neutral' : 'bad') : mLevel === 'high' ? 'good' : 'neutral',
+        verdict: mLevel === null ? (ok(P.margin) ? (falling ? 'bad' : 'neutral') : 'na') : mLevel === 'low' ? 'bad' : falling ? (mLevel === 'high' ? 'neutral' : 'bad') : mLevel === 'high' ? 'good' : 'neutral',
         headline:
           mLevel === null
-            ? 'Нет данных о марже'
+            ? ok(P.margin) ? `Маржа ${pct(P.margin)}${falling ? ' и снижается' : ''}, сравнения нет` : 'Нет данных о марже'
             : mLevel === 'low'
               ? falling ? 'Маржа низкая и снижается' : 'Маржа ниже обычной'
               : mLevel === 'high'
                 ? falling ? 'Маржа высокая, но снижается' : 'Маржа выше обычной'
                 : falling ? 'Маржа снижается' : 'Обычная маржа',
-        text: `Из каждых 100 € выручки после закупок и зарплат остаётся ${num(P.margin)} € валовой прибыли (до аренды капитала, налогов и амортизации) — ${vsRef(P.margin, R.margin, refIn)}.${marginSpan ? ` С ${marginSpan.from} по ${marginSpan.to} маржа ${marginDelta! <= -1 ? 'снизилась' : marginDelta! >= 1 ? 'выросла' : 'почти не менялась'}: ${pct(marginSpan.a)} → ${pct(marginSpan.b)}.` : ''}`,
+        text: `Из каждых 100 € выручки после закупок и зарплат остаётся ${num(P.margin)} € валовой прибыли (до амортизации, процентов по кредитам и налога на прибыль; аренда помещений уже вычтена в закупках) — ${vsRef(P.margin, R.margin, refIn)}.${marginSpan ? ` С ${marginSpan.from} по ${marginSpan.to} маржа ${marginDelta! <= -1 ? 'снизилась' : marginDelta! >= 1 ? 'выросла' : 'почти не менялась'}: ${pct(marginSpan.a)} → ${pct(marginSpan.b)}.` : ''}`,
         facts: [
           { label: 'Маржа (GOS / оборот)', value: pct(P.margin), ref: pct(R.margin) },
           { label: 'Изменение', value: marginSpan ? sgn(marginDelta, ' п. п.') : 'н/д' },
@@ -588,7 +613,7 @@ export function conclusionRoutes({ pool }: Deps) {
         text:
           pressure === null
             ? 'Нет индекса цен или стоимости труда для этой страны.'
-            : `С 2021 по ${costsRow!.year}: цены отрасли ${sgn(ok(costsRow!.price) ? costsRow!.price - 100 : null)}, стоимость труда ${sgn(ok(costsRow!.labour) ? costsRow!.labour - 100 : null)}${ok(costsRow!.electricity) ? `, электроэнергия ${sgn(costsRow!.electricity - 100)}` : ''}. ${pressure > 2 ? 'Маржу «съедают» зарплаты — закладывайте рост расходов на персонал.' : pressure < -2 ? 'Цены обгоняют зарплаты — маржа под меньшим давлением.' : ''} Цены: ${risk.priceIndex.label}.`,
+            : `С 2021 по ${costsRow!.year}: цены отрасли ${sgn(ok(costsRow!.price) ? costsRow!.price - 100 : null)}, стоимость труда ${sgn(ok(costsRow!.labour) ? costsRow!.labour - 100 : null)}${ok(costsRow!.electricity) ? `, электроэнергия ${sgn(costsRow!.electricity - 100)}` : ''}. ${pressure > 2 ? 'Маржу «съедают» зарплаты — закладывайте рост расходов на персонал. ' : pressure < -2 ? 'Цены обгоняют зарплаты — маржа под меньшим давлением. ' : ''}Цены: ${risk.priceIndex.label}.`,
         facts: [
           { label: 'Давление на маржу', value: sgn(pressure, ' п. п.') },
           { label: 'Электроэнергия, €/кВт·ч', value: num(elec(geo)?.value, 3), ref: num(elec(EU_AGGREGATE)?.value, 3) },
@@ -606,8 +631,8 @@ export function conclusionRoutes({ pool }: Deps) {
         key: 'labour',
         group: 'Издержки',
         title: 'Стоимость персонала',
-        verdict: cLevel === null ? 'na' : cLevel === 'low' ? 'good' : cLevel === 'high' ? 'bad' : 'neutral',
-        headline: cLevel === null ? 'Нет данных о затратах на персонал' : cLevel === 'low' ? 'Персонал обходится дешевле обычного' : cLevel === 'high' ? 'Персонал «съедает» больше обычного' : 'Обычная нагрузка от зарплат',
+        verdict: cLevel === null ? (ok(ulc) ? 'neutral' : 'na') : cLevel === 'low' ? 'good' : cLevel === 'high' ? 'bad' : 'neutral',
+        headline: cLevel === null ? (ok(ulc) ? `Персонал — ${pct(ulc, 0)} добавленной стоимости, сравнения нет` : 'Нет данных о затратах на персонал') : cLevel === 'low' ? 'Персонал обходится дешевле обычного' : cLevel === 'high' ? 'Персонал «съедает» больше обычного' : 'Обычная нагрузка от зарплат',
         text: `На персонал уходит ${pct(ulc, 0)} созданной добавленной стоимости (${refLabel}: ${pct(ulcRef, 0)}) — ${ok(ulc) && ok(ulcRef) ? (cLevel === 'high' ? 'на прибыль остаётся меньше обычного' : cLevel === 'low' ? 'на прибыль остаётся больше обычного' : 'обычная доля') : 'сравнения нет'}. Работодатель тратит на одного наёмного ${eur(P.personnel_cost_per_employee)} в год (зарплата и взносы); один занятый создаёт ${eur(P.labour_productivity)} добавленной стоимости. С поправкой на местные цены затраты на наёмного — ${eur(cpp)} (${refLabel}: ${eur(cppRef)}).`,
         facts: [
           { label: 'Персонал / добавленная стоимость', value: pct(ulc, 0), ref: pct(ulcRef, 0) },
@@ -625,16 +650,25 @@ export function conclusionRoutes({ pool }: Deps) {
         return null;
       };
       const vg = jvs(geo);
-      const ve = vg ? latestPt('jobs.vacancy_rate', EU_AGGREGATE, vg.code) : null;
+      const ve = vg && !isEu ? latestPt('jobs.vacancy_rate', EU_AGGREGATE, vg.code) : null;
       const eibG = latestPt('eib.skills', geo, '-');
       const eibE = eibG ? at('eib.skills', EU_AGGREGATE, '-', eibG.period) : null;
       const vLevel = level(vg?.value, ve?.value, 0.2);
+      // Vacancy rates are not fully comparable between countries; the EIB survey is a cross-check.
+      const eibAbove = ok(eibG?.value) && ok(eibE) && eibG.value > eibE;
       add({
         key: 'skills',
         group: 'Издержки',
         title: 'Дефицит специалистов',
-        verdict: vLevel === null ? (eibG ? 'neutral' : 'na') : vLevel === 'high' ? 'bad' : vLevel === 'low' && !(ok(eibG?.value) && ok(eibE) && eibG.value - eibE > 5) ? 'good' : 'neutral',
-        headline: vLevel === null ? 'Нет статистики вакансий' : vLevel === 'high' ? 'Людей найти сложнее обычного' : vLevel === 'low' ? 'Людей найти проще обычного' : 'Обычная ситуация с наймом',
+        verdict: vLevel === null ? (vg || eibG ? 'neutral' : 'na') : vLevel === 'high' ? 'bad' : vLevel === 'low' && !eibAbove ? 'good' : 'neutral',
+        headline:
+          vLevel === null
+            ? vg || eibG ? 'Нет сравнения вакансий с ЕС' : 'Нет статистики вакансий'
+            : vLevel === 'high'
+              ? 'Людей найти сложнее обычного'
+              : vLevel === 'low'
+                ? eibAbove ? 'Вакансий мало, но компании жалуются на нехватку кадров' : 'Людей найти проще обычного'
+                : 'Обычная ситуация с наймом',
         text: `${vg ? `Доля незакрытых вакансий в отрасли (${vg.code === 'B-S' ? 'вся экономика' : `секция ${vg.code}`}): ${pct(vg.value)} в ${vg.period}${ve ? `, ${refIn} ${pct(ve.value)}` : ''}. ` : ''}${eibG ? `${pct(eibG.value, 0)} компаний называют нехватку кадров препятствием для инвестиций (опрос EIB ${eibG.period}${ok(eibE) ? `, ЕС ${pct(eibE, 0)}` : ''}).` : ''}`,
         facts: [
           { label: 'Вакансии, % мест', value: pct(vg?.value), ref: pct(ve?.value) },
@@ -647,6 +681,10 @@ export function conclusionRoutes({ pool }: Deps) {
       const factorLabel = (k: string) => RISK_FACTORS.find((f) => f.key === k)?.label ?? k;
       const hist = history.map((h) => ({ year: h.year, score: h.rows.find((x) => x.geo === geo)?.score ?? null })).filter((h) => ok(h.score));
       const histDelta = hist.length >= 2 ? hist.at(-1)!.score! - hist[0]!.score! : null;
+      // The score is a weighted mean of factor percentiles, not a rank: count the countries that actually score lower.
+      const scored = risk.rows.filter((x) => x.geo !== EU_AGGREGATE && ok(x.score));
+      const saferThan = riskRow && ok(riskRow.score) ? scored.filter((x) => x.geo !== geo && x.score! > riskRow.score!).length : null;
+      const riskier = top2.filter((f) => f.percentile! >= 60);
       add({
         key: 'risk',
         group: 'Риск и среда',
@@ -654,7 +692,7 @@ export function conclusionRoutes({ pool }: Deps) {
         verdict: !riskRow?.level ? 'na' : riskRow.level === 'low' ? 'good' : riskRow.level === 'high' ? 'bad' : 'neutral',
         headline: !riskRow?.level ? 'Недостаточно данных для риска' : `Риск ${riskRow.level === 'low' ? 'низкий' : riskRow.level === 'high' ? 'высокий' : 'средний'}: ${fmtNum(riskRow.score, 0)} из 100`,
         text: riskRow?.level
-          ? `Страна рискованнее, чем ${fmtNum(riskRow.score, 0)}% стран каталога в этой отрасли. Сильнее всего риск повышают: ${top2.map((f) => factorLabel(f.key).toLowerCase()).join(' и ')}.${histDelta !== null ? ` По годам ${hist[0]!.year}–${hist.at(-1)!.year}: ${Math.abs(histDelta) < 5 ? 'без заметных изменений' : histDelta > 0 ? `риск вырос на ${fmtNum(histDelta, 0)} пунктов` : `риск снизился на ${fmtNum(-histDelta, 0)} пунктов`} (относительно других стран).` : ''}`
+          ? `Оценка — средневзвешенный перцентиль по семи факторам (0 — спокойнее всех, 100 — рискованнее всех).${!isEu && saferThan !== null ? ` Риск ниже, чем у ${saferThan} из ${scored.length - 1} других стран с оценкой.` : ''} ${riskier.length ? `Сильнее всего риск повышают: ${riskier.map((f) => factorLabel(f.key).toLowerCase()).join(' и ')}.` : 'Ни один фактор не выделяется в худшую сторону.'}${histDelta !== null ? ` По годам ${hist[0]!.year}–${hist.at(-1)!.year}: ${Math.abs(histDelta) < 5 ? 'без заметных изменений' : histDelta > 0 ? `риск вырос на ${fmtNum(histDelta, 0)} пунктов` : `риск снизился на ${fmtNum(-histDelta, 0)} пунктов`} (относительно других стран).` : ''}`
           : `Факторы покрывают ${riskRow?.coverage ?? 0}% веса — меньше порога 60%.`,
         facts: [
           { label: 'Риск, 0–100', value: num(riskRow?.score, 0) },
@@ -696,11 +734,12 @@ export function conclusionRoutes({ pool }: Deps) {
       });
 
       const taxRank = (kind: string) => {
+        // returns how many other countries have a lower and a higher rate
         const vals = COUNTRIES.map((g) => latestPt(kind, g, '-')).filter((p): p is PointRec => !!p);
         const mine = vals.find((p) => p.geo === geo);
         if (!mine) return null;
         const med = median(vals.map((p) => p.value!));
-        return { v: mine.value!, period: mine.period, med, lower: vals.filter((p) => p.value! < mine.value!).length, n: vals.length };
+        return { v: mine.value!, period: mine.period, med, lower: vals.filter((p) => p.value! < mine.value!).length, higher: vals.filter((p) => p.value! > mine.value!).length, n: vals.length };
       };
       const cit = taxRank('tax.cit');
       const vat = taxRank('tax.vat');
@@ -711,7 +750,7 @@ export function conclusionRoutes({ pool }: Deps) {
           title: 'Налоги и регулирование',
           verdict: !cit || cit.med === null ? 'na' : cit.v >= cit.med + 3 ? 'bad' : cit.v <= cit.med - 3 ? 'good' : 'neutral',
           headline: !cit || cit.med === null ? 'Нет данных о налогах' : cit.v >= cit.med + 3 ? 'Налог на прибыль выше обычного' : cit.v <= cit.med - 3 ? 'Налог на прибыль ниже обычного' : 'Обычный налог на прибыль',
-          text: `${cit ? `Налог на прибыль ${pct(cit.v, 1)} — выше, чем в ${cit.lower} из ${cit.n - 1} других стран (медиана ${pct(cit.med, 1)}). ` : ''}${vat ? `НДС ${pct(vat.v, 0)}. ` : ''}${ok(P.business_barrier) ? `${pct(P.business_barrier, 0)} компаний считают регулирование препятствием (EIB; ${refLabel} ${pct(R.business_barrier, 0)}).` : ''}`,
+          text: `${cit ? `Налог на прибыль ${pct(cit.v, 1)} — ${cit.med !== null && cit.v <= cit.med ? `ниже, чем в ${cit.higher}` : `выше, чем в ${cit.lower}`} из ${cit.n - 1} других стран (медиана ${pct(cit.med, 1)}). ` : ''}${vat ? `НДС ${pct(vat.v, 0)}. ` : ''}${ok(P.business_barrier) ? `${pct(P.business_barrier, 0)} компаний считают регулирование препятствием (EIB; ${refLabel} ${pct(R.business_barrier, 0)}).` : ''}`,
           facts: [
             { label: `Налог на прибыль${cit ? ` (${cit.period})` : ''}`, value: pct(cit?.v, 1), ref: pct(cit?.med, 1) },
             { label: 'НДС', value: pct(vat?.v, 0), ref: pct(vat?.med, 0) },
@@ -777,6 +816,7 @@ export function conclusionRoutes({ pool }: Deps) {
           riskHistory: history.map((h) => ({ year: h.year, score: h.rows.find((x) => x.geo === geo)?.score ?? null })),
           notes: [
             'Пороги: «выше/ниже обычного» — отличие от ЕС-27 больше чем на 10% (выживаемость и доля персонала в добавленной стоимости — 5%, вакансии — 20%); высокий рост — от +2% в год, падение — ниже −0,5% в год; изменение маржи — от 1 п. п. Тренды считаются с 2022 года: 2021-й искажён пандемией.',
+            'Тип рынка засчитывается, только если совпал хотя бы один его собственный признак (а не только общий с другим типом) и нет противоречия: «перегретым» не считается рынок с падающим спросом, «стагнирующим» — с быстрым ростом.',
             'Маржа — валовой операционный излишек / оборот (до налогов, амортизации и процентов).',
             'Стоимость входа и стартовый капитал не публикуются в открытых сопоставимых данных — посчитайте их во вкладке «Экономика».',
           ],

@@ -47,6 +47,7 @@ function TypeCard({ t, active }: { t: MarketTypeCard; active: boolean }) {
           </li>
         ))}
       </ul>
+      {t.note && t.matched >= 2 && <p className="type-note">{t.note}</p>}
     </div>
   );
 }
