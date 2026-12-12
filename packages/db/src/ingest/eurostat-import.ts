@@ -102,6 +102,7 @@ export async function ingestEurostat(pool: pg.Pool, families: string[], opts: Eu
         let updated: string | null = null;
         let label: string | null = null;
         let failures = 0;
+        const geoLabels: Record<string, string> = {};
         settled.forEach((s, i) => {
           if (s.status === 'rejected') {
             failures++;
@@ -109,6 +110,7 @@ export async function ingestEurostat(pool: pg.Pool, families: string[], opts: Eu
             return;
           }
           const decoded = decodeJsonStat(s.value.doc);
+          Object.assign(geoLabels, (s.value.doc as { dimension?: { geo?: { category?: { label?: Record<string, string> } } } }).dimension?.geo?.category?.label ?? {});
           checkRequired(family, dataset, decoded.categories, spec.required);
           updated = decoded.datasetUpdated ?? updated;
           label = decoded.label ?? label;
@@ -137,13 +139,14 @@ export async function ingestEurostat(pool: pg.Pool, families: string[], opts: Eu
         const naceCls = await ensureClassification(client, 'NACE_R2', 'NACE_REV_2', 'NACE Rev. 2 (incl. Eurostat aggregates)');
         const naceCodes = [...new Set(rows.map((r) => r.classCode).filter((c): c is string => !!c))];
         const members = await ensureMembers(client, naceCls, naceCodes.map((c) => ({ code: c, parentCode: naceParent(c), isAggregate: isNaceAggregate(c) })));
-        const nuts = [...new Set(rows.map((r) => r.geo).filter((g) => /^[A-Z]{2}[0-9A-Z]{3}$/.test(g)))];
-        if (nuts.length) {
+        for (const [kind, re] of [['nuts3', /^[A-Z]{2}[0-9A-Z]{3}$/], ['nuts2', /^[A-Z]{2}[0-9][0-9A-Z]$/]] as const) {
+          const nuts = [...new Set(rows.map((r) => r.geo).filter((g) => re.test(g) && !/^E[AU]/.test(g)))];
+          if (!nuts.length) continue;
           await client.query(
-            `INSERT INTO geographies (scheme, version, code, kind, country_code)
-             SELECT 'NUTS', $1, c, 'nuts3', CASE left(c,2) WHEN 'UK' THEN 'GB' WHEN 'EL' THEN 'GR' ELSE left(c,2) END FROM unnest($2::text[]) AS c
-             ON CONFLICT (scheme, version, code) DO NOTHING`,
-            [NUTS_GEO_VERSION, nuts],
+            `INSERT INTO geographies (scheme, version, code, kind, country_code, name_original)
+             SELECT 'NUTS', $1, c, $3, CASE left(c,2) WHEN 'UK' THEN 'GB' WHEN 'EL' THEN 'GR' ELSE left(c,2) END, n FROM unnest($2::text[], $4::text[]) AS t(c, n)
+             ON CONFLICT (scheme, version, code) DO UPDATE SET name_original = COALESCE(geographies.name_original, EXCLUDED.name_original)`,
+            [NUTS_GEO_VERSION, nuts, kind, nuts.map((c) => geoLabels[c] ?? null)],
           );
         }
         const gids = await geoIds(client);

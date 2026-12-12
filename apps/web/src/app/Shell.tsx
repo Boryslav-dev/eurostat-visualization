@@ -8,7 +8,7 @@ import { Guide } from './Guide.tsx';
 
 export const TAB_GROUPS = [
   { label: 'Рынки', tabs: [ ['conclusions', 'Выводы'], ['overview', 'Обзор'], ['compare', 'Сравнение'], ['screener', 'Поиск ниш'], ['regions', 'Регионы'], ['finder', 'Поиск рынка'], ['pulse', 'Пульс'] ] },
-  { label: 'Среда', tabs: [ ['demand', 'Спрос'], ['costs', 'Издержки'], ['tourism', 'Туризм'], ['regulation', 'Открытие бизнеса'] ] },
+  { label: 'Среда', tabs: [ ['demand', 'Спрос'], ['costs', 'Издержки'], ['tourism', 'Туризм'], ['regulation', 'Открытие бизнеса'], ['outlook', 'Прогнозы'] ] },
   { label: 'Проект', tabs: [ ['model', 'Экономика'], ['local', 'Проверка точки'], ['profile', 'Профиль'] ] },
   { label: 'Данные', tabs: [ ['quality', 'Источники'] ] },
 ] as const;

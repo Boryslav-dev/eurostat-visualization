@@ -15,6 +15,7 @@ import { marketsRoutes } from './routes/markets.ts';
 import { metaRoutes } from './routes/meta.ts';
 import { modelRoutes } from './routes/models.ts';
 import { opportunityRoutes } from './routes/opportunities.ts';
+import { outlookRoutes } from './routes/outlook.ts';
 import { qualityRoutes } from './routes/quality.ts';
 import { regionRoutes } from './routes/regions.ts';
 import { regulationRoutes } from './routes/regulation.ts';
@@ -53,6 +54,7 @@ export function createApp(deps: Deps) {
     demandRoutes,
     insightRoutes,
     conclusionRoutes,
+    outlookRoutes,
     regulationRoutes,
     modelRoutes,
     qualityRoutes,

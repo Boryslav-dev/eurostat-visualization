@@ -104,6 +104,13 @@ export function regionRoutes({ pool }: Deps) {
           ).rows
         : [];
       const withValue = rows.filter((x) => toNum(x[metric]) !== null).length;
+      // Disposable income is published for NUTS 2 only: each NUTS 3 row shows its parent region's value.
+      const inc = await pool.query<{ geo: string; period: string; value: number }>(
+        `SELECT DISTINCT ON (geo) geo, period, value::float8 AS value FROM series_points
+         WHERE snapshot_id = $1 AND kind = 'inc.disposable_pps' AND geo = ANY($2::text[]) AND value IS NOT NULL ORDER BY geo, period DESC`,
+        [cat.snapshotId, [...new Set(rows.map((x) => x.nuts.slice(0, 4)))]],
+      );
+      const incomeOf = new Map(inc.rows.map((x) => [x.geo, { value: x.value, period: x.period, nuts2: x.geo }]));
       return c.json(
         {
           snapshotId: cat.snapshotId,
@@ -114,7 +121,7 @@ export function regionRoutes({ pool }: Deps) {
           regionGroupName: group ? (cat.nace.get(group)?.nameRu ?? null) : null,
           mappedFrom,
           note: group ? null : 'Для этой секции NACE нет региональной группы в bd_hgnace_r',
-          rows: rows.map((x) => ({ nuts: x.nuts, name: x.name ?? x.nuts, metrics: regionMetrics(x) })),
+          rows: rows.map((x) => ({ nuts: x.nuts, name: x.name ?? x.nuts, metrics: regionMetrics(x), income: incomeOf.get(x.nuts.slice(0, 4)) ?? null })),
           coverage: { regions: rows.length, withValue, pct: rows.length ? (100 * withValue) / rows.length : 0 },
         },
         200,

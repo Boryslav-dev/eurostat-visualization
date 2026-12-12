@@ -7,7 +7,7 @@
  */
 export type Tone = 'pos' | 'neg' | null;
 
-type Rule = { kind: 'sign'; band: number; invert?: boolean } | { kind: 'ref'; better: 'higher' | 'lower'; band: number };
+type Rule = { kind: 'sign'; band: number; invert?: boolean } | { kind: 'ref' | 'diff'; better: 'higher' | 'lower'; band: number };
 
 const RULES: Record<string, Rule> = {
   netRate: { kind: 'sign', band: 0.5 },
@@ -25,6 +25,7 @@ const RULES: Record<string, Rule> = {
   labourProductivity: { kind: 'ref', better: 'higher', band: 0.1 },
   digitalPct: { kind: 'ref', better: 'higher', band: 0.1 },
   businessBarrier: { kind: 'ref', better: 'lower', band: 0.1 },
+  fcGdp: { kind: 'diff', better: 'higher', band: 0.5 },
 };
 
 /** Neutral band, shown in tooltips so the threshold is never hidden. */
@@ -38,6 +39,15 @@ export function toneOf(metric: string | undefined, v: number | null | undefined,
     if (v > rule.band) return { tone: up, dir: 'up', why: rule.invert ? 'Рост — плохой знак' : 'Положительная динамика' };
     if (v < -rule.band) return { tone: down, dir: 'down', why: rule.invert ? 'Снижение — хороший знак' : 'Отрицательная динамика' };
     return { tone: null, dir: null, why: rule.band ? `В пределах нормы (±${rule.band})` : '' };
+  }
+  if (rule.kind === 'diff') {
+    // Rates (e.g. growth): judged by the gap in percentage points, not by a ratio.
+    if (ref === null || ref === undefined || !Number.isFinite(ref)) return { tone: null, dir: null, why: '' };
+    const d = v - ref;
+    const pp = Math.abs(d).toFixed(1).replace('.', ',');
+    if (Math.abs(d) <= rule.band) return { tone: null, dir: null, why: `В пределах нормы: ±${String(rule.band).replace('.', ',')} п. п. от ${refLabel}` };
+    const good = rule.better === 'higher' ? d > 0 : d < 0;
+    return { tone: good ? 'pos' : 'neg', dir: d > 0 ? 'up' : 'down', why: `${d > 0 ? 'Выше' : 'Ниже'} ${refLabel} на ${pp} п. п. — ${good ? 'лучше' : 'хуже'}` };
   }
   if (ref === null || ref === undefined || !Number.isFinite(ref) || ref <= 0) return { tone: null, dir: null, why: '' };
   const diff = v / ref - 1;

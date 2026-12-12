@@ -5,6 +5,7 @@ import { getActiveSnapshotId, publishSnapshot, rollbackSnapshot } from './publis
 import { ingestEurostat } from './ingest/eurostat-import.ts';
 import { ALL_FAMILIES, DEFAULT_FAMILIES } from './ingest/eurostat-families.ts';
 import { ingestGisco } from './ingest/gisco-import.ts';
+import { EXTERNAL_KEYS, ingestExternal } from './ingest/external-import.ts';
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
@@ -41,6 +42,13 @@ export const commands: Record<string, Cmd> = {
     const failed = res.filter((r) => r.status === 'failed');
     log(`eurostat done: ${res.filter((r) => r.created).length} new releases, ${res.filter((r) => r.status === 'skipped').length} unchanged, ${failed.length} failed`);
     if (failed.length && failed.length === res.length) process.exitCode = 1;
+  },
+  async 'ingest:external'(args) {
+    const src = flag(args, 'source');
+    const keys = src ? src.split(',') : EXTERNAL_KEYS;
+    log(`external sources: ${keys.join(', ')}`);
+    const res = await ingestExternal(getPool(), keys, { log });
+    if (res.every((r) => r.status === 'failed')) process.exitCode = 1;
   },
   async 'ingest:gisco'() {
     await ingestGisco(getPool(), { log });

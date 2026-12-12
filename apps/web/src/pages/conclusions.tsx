@@ -8,7 +8,7 @@ import { useScope } from '../state/scope.ts';
 import { PageHead } from './common.tsx';
 
 const VERDICT: Record<string, string> = { good: 'Плюс', bad: 'Минус', neutral: 'Нейтрально', na: 'Нет данных' };
-const GROUPS = ['Спрос', 'Конкуренция', 'Деньги', 'Издержки', 'Риск и среда'];
+const GROUPS = ['Спрос', 'Конкуренция', 'Деньги', 'Издержки', 'Риск и среда', 'Экономика страны'];
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 /** How to read each indicator — the interpretation table. */

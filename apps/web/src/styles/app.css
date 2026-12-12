@@ -149,7 +149,7 @@ textarea {
 .tab-group {
   display: flex;
   flex-direction: column;
-  padding: 6px 10px 0;
+  padding: 6px 6px 0;
 }
 .tab-group + .tab-group {
   border-left: 1px solid var(--line);
@@ -162,7 +162,7 @@ textarea {
   color: var(--text-3);
   font-size: 11px;
   line-height: 14px;
-  padding: 0 10px;
+  padding: 0 6px;
   white-space: nowrap;
   cursor: default;
   user-select: none;
@@ -174,7 +174,7 @@ textarea {
 .tab {
   display: flex;
   align-items: center;
-  padding: 6px 8px 9px;
+  padding: 6px 6px 9px;
   border-bottom: 2px solid transparent;
   color: var(--text-2);
   text-decoration: none;

@@ -117,6 +117,7 @@ export interface RegionRow {
   nuts: string;
   name: string;
   metrics: Record<string, MV>;
+  income?: { value: number; period: string; nuts2: string } | null;
 }
 export interface Regions {
   snapshotId: string;
@@ -342,4 +343,37 @@ export interface Conclusions {
   similar: { geo: string; distance: number; shared: number; alike: string[]; differ: string[] }[];
   riskHistory: { year: string; score: number | null }[];
   notes: string[];
+}
+
+type ByYear = Record<string, number | null>;
+type FcBlock = { gdp_growth: ByYear; inflation: ByYear; unemployment: ByYear };
+export interface Outlook {
+  snapshotId: string;
+  geo: string;
+  years: string[];
+  forecasts: { geo: string; imf: FcBlock; oecd: FcBlock }[];
+  credit: { geo: Point[]; ref: Point[] };
+  sentiment: { esi: Point[]; esiRef: Point[]; consumer: Point[]; sectors: { code: string; value: number | null; period: string | null; ref: number | null }[] };
+  income: { median: number | null; rows: { nuts: string; name: string; period: string; value: number }[] };
+  sources: { source: string; dataset: string; label: string | null; fetchedAt: string }[];
+  osm: { enabled: boolean };
+}
+export interface CompetitorsList {
+  geo: string;
+  nace: string;
+  mapped: boolean;
+  tags: string[];
+  enabled: boolean;
+  counted: { nuts: string; name: string; total: number; per1000: number | null; fetchedAt: string }[];
+}
+export interface CompetitorsCount {
+  nuts: string;
+  name: string;
+  nace: string;
+  status: 'ok' | 'cached' | 'unmapped' | 'disabled' | 'no_area' | 'quota_exhausted' | 'temporarily_unavailable' | 'unavailable';
+  tags?: { label: string; count: number }[];
+  total?: number;
+  population?: number | null;
+  per1000?: number | null;
+  fetchedAt?: string;
 }

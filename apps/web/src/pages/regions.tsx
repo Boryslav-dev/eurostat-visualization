@@ -8,7 +8,7 @@ import { ChoroplethMap } from '../components/ChoroplethMap.tsx';
 import { DataTable, type Column } from '../components/DataTable.tsx';
 import { countryName, naceName, periodLabel, ScreenFilters, Section, SelectField, States } from '../components/ui.tsx';
 import { WhiteSpots } from './whiteSpots.tsx';
-import { colHeader, fmtValue, UNIT_LABEL, Value } from '../lib/format.tsx';
+import { colHeader, fmtValue, Num, th, UNIT_LABEL, Value } from '../lib/format.tsx';
 import { median } from '../lib/tone.ts';
 import { useScope } from '../state/scope.ts';
 import { useScreenParams } from '../state/useScreenParams.ts';
@@ -42,7 +42,7 @@ export function RegionsPage() {
   const rows = useMemo(() => {
     const needle = f.q.trim().toLowerCase();
     const list = (q.data?.rows ?? []).filter((r) => !needle || r.nuts.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle));
-    const val = (r: RegionRow) => (sort.key === 'name' ? r.name : r.metrics[sort.key === 'value' ? f.metric : sort.key]?.value ?? null);
+    const val = (r: RegionRow) => (sort.key === 'name' ? r.name : sort.key === 'income' ? (r.income?.value ?? null) : r.metrics[sort.key === 'value' ? f.metric : sort.key]?.value ?? null);
     return [...list].sort((a, b) => {
       const va = val(a);
       const vb = val(b);
@@ -58,12 +58,13 @@ export function RegionsPage() {
     { key: 'name', header: 'Регион (NUTS 3)', sortable: true, cell: (r) => (<><span className="faint xs">{r.nuts}</span> {r.name}</>) },
     { key: 'value', header: colHeader(m.label, m.unit), hint: GLOSSARY[f.metric], align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[f.metric]} metric={f.metric} bench={regionRef(f.metric)} refLabel="медианы регионов" /> },
     ...(['active', 'density', 's3'].filter((k) => k !== f.metric).map<Column<RegionRow>>((k) => ({ key: k, header: (() => { const x = RMETRICS.find((y) => y.key === k)!; return colHeader(x.label, x.unit); })(), hint: GLOSSARY[k], align: 'r', sortable: true, cell: (r) => <Value mv={r.metrics[k]} metric={k} bench={regionRef(k)} refLabel="медианы регионов" /> }))),
+    { key: 'income', header: th('Доход на жителя', 'PPS, NUTS 2'), hint: GLOSSARY.income, align: 'r', sortable: true, cell: (r) => <Num v={r.income?.value} unit="number" period={r.income ? `${r.income.period}, ${r.income.nuts2}` : ''} /> },
   ];
 
   const downloadCsv = () => {
     const d = q.data;
     if (!d) return;
-    const csv = toCsv(['nuts', 'name', 'region_group', 'period', ...RMETRICS.map((x) => x.key), 'snapshot_id'], d.rows.map((r) => [r.nuts, r.name, d.regionGroup, scope.period, ...RMETRICS.map((x) => r.metrics[x.key]?.value ?? null), d.snapshotId]));
+    const csv = toCsv(['nuts', 'name', 'region_group', 'period', ...RMETRICS.map((x) => x.key), 'income_pps_nuts2', 'snapshot_id'], d.rows.map((r) => [r.nuts, r.name, d.regionGroup, scope.period, ...RMETRICS.map((x) => r.metrics[x.key]?.value ?? null), r.income?.value ?? null, d.snapshotId]));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `regions-${country}-${d.regionGroup}-${scope.period}.csv`;

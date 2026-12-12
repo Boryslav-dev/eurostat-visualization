@@ -828,6 +828,75 @@ export function conclusionRoutes({ pool }: Deps) {
         }
       }
 
+      // ---- country economy (IMF / ECB / Eurostat BCS): context only, does not touch type, risk or scores ----
+      const EA = 'EA20';
+      const macro = await loadPoints(pool, cat.snapshotId, {
+        kinds: ['fc.gdp_growth', 'fin.sme_loan_rate', 'sent.esi', 'sent.consumer'],
+        geos: [geo, EA, EU_AGGREGATE],
+        codes: ['IMF', 'OECD', 'NFC_SMALL', '-'],
+      });
+      const mp = (kind: string, g: string, code: string, period_?: string) =>
+        macro.filter((p) => p.kind === kind && p.geo === g && p.code === code && p.value !== null && (!period_ || p.period === period_)).sort((a, b) => a.period.localeCompare(b.period)).at(-1) ?? null;
+      const nextYear = String(new Date().getUTCFullYear() + 1);
+      const monthLabel = (p: string) => (/^\d{4}-\d{2}$/.test(p) ? `${MONTHS[Number(p.slice(5)) - 1]} ${p.slice(0, 4)}` : p);
+      const fcGeo = isEu ? EA : geo;
+      const fc = mp('fc.gdp_growth', fcGeo, 'IMF', nextYear);
+      const fcRef = isEu ? null : mp('fc.gdp_growth', EA, 'IMF', nextYear);
+      const fcOecd = mp('fc.gdp_growth', fcGeo, 'OECD', nextYear);
+      const fcGap = fc && fcRef ? fc.value! - fcRef.value! : null;
+      add({
+        key: 'forecast',
+        group: 'Экономика страны',
+        title: 'Прогноз экономики',
+        refLabel: 'еврозона (МВФ)',
+        verdict: !fc ? 'na' : fcGap === null ? 'neutral' : fcGap >= 0.5 ? 'good' : fcGap <= -0.5 ? 'bad' : 'neutral',
+        headline: !fc ? 'Прогноза МВФ нет' : fcGap === null ? `Еврозона: ВВП ${sgn(fc.value)} в ${nextYear}` : fcGap >= 0.5 ? 'Экономика будет расти быстрее еврозоны' : fcGap <= -0.5 ? 'Экономика будет расти медленнее еврозоны' : 'Рост экономики — как в еврозоне',
+        text: fc
+          ? `МВФ ждёт роста ВВП ${isEu ? 'еврозоны' : 'страны'} на ${pct(fc.value, 1)} в ${nextYear}${fcRef ? ` (еврозона — ${pct(fcRef.value, 1)})` : ''}.${fcOecd ? ` Прогноз OECD — ${pct(fcOecd.value, 1)}.` : ''} Это фон для спроса на всё: при быстром росте экономики клиентам проще тратить. Прогноз — не факт, его пересматривают дважды в год.`
+          : 'МВФ не публикует прогноз для этой страны.',
+        facts: [
+          { label: `Рост ВВП ${nextYear}, МВФ`, value: pct(fc?.value, 1), ref: pct(fcRef?.value, 1) },
+          ...(fcOecd ? [{ label: `Рост ВВП ${nextYear}, OECD`, value: pct(fcOecd.value, 1) }] : []),
+        ],
+        link: '/outlook',
+      });
+
+      const loan = mp('fin.sme_loan_rate', isEu ? EA : geo, 'NFC_SMALL');
+      const loanRef = !isEu && loan ? mp('fin.sme_loan_rate', EA, 'NFC_SMALL', loan.period) : null;
+      const loanGap = loan && loanRef ? loan.value! - loanRef.value! : null;
+      add({
+        key: 'credit',
+        group: 'Экономика страны',
+        title: 'Стоимость кредита',
+        refLabel: 'еврозона',
+        verdict: !loan ? 'na' : loanGap === null ? 'neutral' : loanGap <= -0.5 ? 'good' : loanGap >= 0.5 ? 'bad' : 'neutral',
+        headline: !loan ? 'Ставки ЕЦБ для страны нет' : loanGap === null ? `Ставка в еврозоне ${pct(loan.value, 2)}` : loanGap <= -0.5 ? 'Кредит дешевле, чем в еврозоне' : loanGap >= 0.5 ? 'Кредит дороже, чем в еврозоне' : 'Кредит стоит как в еврозоне',
+        text: loan
+          ? `Новые кредиты фирмам до 250 тыс. € за ${monthLabel(loan.period)} выдавались в среднем под ${pct(loan.value, 2)} годовых${loanRef ? ` (еврозона — ${pct(loanRef.value, 2)})` : ''}. Это ориентир для малого бизнеса: ваша ставка зависит от банка и залога.`
+          : 'Страна не входит в еврозону — ЕЦБ не публикует для неё ставку по кредитам малому бизнесу. Ориентир дадут местный центробанк или банки.',
+        facts: [{ label: 'Ставка по кредитам до 250 тыс. €', value: pct(loan?.value, 2), ref: pct(loanRef?.value, 2) }],
+        link: '/outlook',
+      });
+
+      const esi = mp('sent.esi', geo, '-');
+      const cons = mp('sent.consumer', geo, '-');
+      const esiRef = isEu ? null : esi ? mp('sent.esi', EU_AGGREGATE, '-', esi.period) : null;
+      add({
+        key: 'sentiment',
+        group: 'Экономика страны',
+        title: 'Настроение рынка',
+        verdict: !esi ? 'na' : esi.value! > 102 ? 'good' : esi.value! < 98 ? 'bad' : 'neutral',
+        headline: !esi ? 'Опросов настроения нет' : esi.value! > 102 ? 'Бизнес и покупатели настроены бодро' : esi.value! < 98 ? 'Бизнес и покупатели настроены мрачно' : 'Настроение обычное',
+        text: esi
+          ? `Индекс экономических настроений за ${monthLabel(esi.period)} — ${num(esi.value, 1)} (100 — обычный уровень за много лет${esiRef ? `; ЕС-27 — ${num(esiRef.value, 1)}` : ''}).${cons ? ` Уверенность потребителей: ${sgn(cons.value, '', 1)} (разница оптимистов и пессимистов).` : ''} Это ежемесячный опрос — самый свежий сигнал о спросе.`
+          : 'Ежемесячный опрос Еврокомиссии для этой страны не проводится.',
+        facts: [
+          { label: 'Индекс настроений', value: num(esi?.value, 1), ref: num(esiRef?.value, 1) },
+          { label: 'Уверенность потребителей', value: sgn(cons?.value, '', 1) },
+        ],
+        link: '/outlook',
+      });
+
       // ---- trend chart, similar markets, summary --------------------------------------------
       const rebase = (pts_: { y: string; v: number | null }[]) => {
         const b = pts_.find((p) => p.y === winFrom)?.v;

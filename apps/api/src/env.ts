@@ -19,6 +19,8 @@ export function readEnv(src: NodeJS.ProcessEnv = process.env) {
     externalLookups: external,
     /** Owner token gating paid provider calls (compared server-side, never serialised). */
     ownerToken: src.ATLAS_OWNER_TOKEN && src.ATLAS_OWNER_TOKEN.length >= 24 ? src.ATLAS_OWNER_TOKEN : null,
+    /** OpenStreetMap Overpass counts: free public API, on by default with a global daily cap. */
+    osm: { enabled: src.OSM_LOOKUP_ENABLED !== 'false', dailyLimit: int(src.OSM_DAILY_LIMIT, 300) },
     providers: {
       google_trends: { enabled: external && bool(src.GOOGLE_TRENDS_ENABLED), configured: false, dailyLimit: int(src.PROVIDER_DAILY_LIMIT_GOOGLE_TRENDS) },
       google_ads: {

@@ -3,6 +3,8 @@ import type { ScenarioParams } from '@atlas/domain';
 import type { Scope } from '../state/scope.ts';
 import { api, qs, type Params } from './client.ts';
 import type {
+  Outlook,
+  CompetitorsList,
   Conclusions,
   RiskSectors,
   CostStructure,
@@ -50,6 +52,8 @@ function usePost<T>(path: string, body: unknown, enabled = true) {
 
 const scopeParams = (s: Scope) => ({ geo: s.geo, nace: s.nace, period: s.period, compare: s.compare.join(',') });
 
+export const useOutlook = (geo: string) => useGet<Outlook>('/outlook', { geo });
+export const useCompetitors = (geo: string, nace: string) => useGet<CompetitorsList>('/outlook/competitors', { geo, nace }, { staleTime: 0 });
 export const usePulse = (s: Scope) => useGet<Pulse>('/pulse', { ...scopeParams(s), period: undefined });
 export const useCosts = (s: Scope) => useGet<Costs>('/costs', { ...scopeParams(s), period: undefined });
 export const useMarketSize = (s: Scope) => useGet<MarketSize>('/market-size', { nace: s.nace, period: s.period });

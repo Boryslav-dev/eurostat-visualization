@@ -41,5 +41,7 @@ jobs:
         run: |
           if ! printf '%s' "$FAM" | grep -Eq '^[a-z]+(,[a-z]+)*$'; then echo "::error::families must be a comma list of lowercase names"; exit 1; fi
           if [ "$FAM" = "default" ]; then pnpm atlas ingest:eurostat; else pnpm atlas ingest:eurostat --family "$FAM"; fi
+      - name: Ingest IMF / OECD / ECB / BFS
+        run: pnpm atlas ingest:external || echo "::warning::some external sources failed"
       - run: pnpm atlas publish
       - run: pnpm atlas status

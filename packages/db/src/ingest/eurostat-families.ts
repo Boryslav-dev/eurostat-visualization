@@ -72,6 +72,15 @@ export const HICP_CODES = ['CP00', 'CP01', 'CP1111', 'CP112', 'CP1211', 'CP0732'
 const COUNTRY_SET = new Set<string>(COUNTRY_CODES);
 const nonCls = { classCode: null, classification: null } as const;
 
+const SENT: Record<string, [string, string | null]> = {
+  'BS-ESI-I': ['sent.esi', null],
+  'BS-CSMCI-BAL': ['sent.consumer', null],
+  'BS-ICI-BAL': ['sent.sector', 'IND'],
+  'BS-SCI-BAL': ['sent.sector', 'SERV'],
+  'BS-RCI-BAL': ['sent.sector', 'RET'],
+  'BS-CCI-BAL': ['sent.sector', 'CONS'],
+};
+
 export const FAMILIES: Record<string, FamilySpec> = {
   sbs: {
     required: { indic_sbs: Object.keys(SBS) },
@@ -212,6 +221,32 @@ export const FAMILIES: Record<string, FamilySpec> = {
     ],
     map: (r) => ({ ...nonCls, metric: 'jobs.vacancy_rate', unit: 'percent', value: r.value, geo: fromEurostatGeo(r.coords.geo!), freq: 'A', period: r.coords.time!, dims: { code: r.coords.nace_r2! } }),
   },
+  sentiment: {
+    required: { indic: ['BS-ESI-I'] },
+    requests: ({ geos, sinceYear }): FamilyRequest[] => [
+      { dataset: 'ei_bssi_m_r2', label: 'ei_bssi_m_r2', params: { geo: geos.map(toEurostatGeo), indic: Object.keys(SENT), s_adj: 'SA', sinceTimePeriod: `${sinceYear - 1}-01` } },
+    ],
+    map: (r): MappedRow | null => {
+      const m = SENT[r.coords.indic!];
+      if (!m) return null;
+      return { ...nonCls, metric: m[0], unit: m[0] === 'sent.esi' ? 'index' : 'balance', value: r.value, geo: fromEurostatGeo(r.coords.geo!), freq: 'M', period: r.coords.time!, dims: m[1] ? { code: m[1] } : {} };
+    },
+  },
+  income: {
+    required: {},
+    requests: ({ geos, sinceYear, regionsByCountry }): FamilyRequest[] =>
+      geos
+        .filter((g) => g !== EU_AGGREGATE && regionsByCountry[g]?.length)
+        .map((g) => ({
+          dataset: 'nama_10r_2hhinc',
+          label: `nama_10r_2hhinc ${g}`,
+          params: { geo: [...new Set(regionsByCountry[g]!.map((c) => c.slice(0, 4)))], unit: 'PPS_EU27_2020_HAB', na_item: 'B6N', direct: 'BAL', sinceTimePeriod: String(sinceYear - 2) },
+        })),
+    map: (r) => {
+      if (!/^[A-Z]{2}[0-9A-Z]{2}$/.test(r.coords.geo!)) return null;
+      return { ...nonCls, metric: 'inc.disposable_pps', unit: 'pps_per_person', value: r.value, geo: r.coords.geo!, freq: 'A', period: r.coords.time! };
+    },
+  },
   regions: {
     required: {},
     requests: ({ geos, sinceYear, regionsByCountry }): FamilyRequest[] =>
@@ -230,7 +265,7 @@ export const FAMILIES: Record<string, FamilySpec> = {
   },
 };
 
-export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism', 'labour', 'jobs'];
+export const DEFAULT_FAMILIES = ['sbs', 'bd', 'pop', 'sts', 'pulse', 'prices', 'ppp', 'tourism', 'labour', 'jobs', 'sentiment', 'income'];
 export const ALL_FAMILIES = Object.keys(FAMILIES);
 export const DEFAULT_GEOS = GEOS;
 export { years };

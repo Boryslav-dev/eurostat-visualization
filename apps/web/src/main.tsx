@@ -21,6 +21,7 @@ import { PulsePage } from './pages/pulse.tsx';
 import { CostsPage } from './pages/costs.tsx';
 import { TourismPage } from './pages/tourism.tsx';
 import { ProfilePage } from './pages/profile.tsx';
+import { OutlookPage } from './pages/outlook.tsx';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -42,6 +43,7 @@ const router = createBrowserRouter([
       { path: 'tourism', element: <TourismPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'regulation', element: <RegulationPage /> },
+      { path: 'outlook', element: <OutlookPage /> },
       { path: 'model', element: <ModelPage /> },
       { path: 'local', element: <LocalPage /> },
       { path: 'quality', element: <QualityPage /> },

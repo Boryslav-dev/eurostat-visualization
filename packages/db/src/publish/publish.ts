@@ -4,6 +4,7 @@ import { LEGACY_SOURCE_ID, sharePct, type Quality } from '@atlas/domain';
 import { ObsIndex } from './obs-index.ts';
 import { FACT_COLUMNS, QUALITY_RULE_VERSION, buildFacts, type PublishIssue } from './facts.ts';
 import { buildRegionFacts } from './regions.ts';
+import { NATIONAL_SOURCES } from '../ingest/external-import.ts';
 
 type Q = Pick<pg.PoolClient, 'query'>;
 
@@ -15,6 +16,7 @@ export const POINT_METRICS = [
   'eib.demand', 'eib.skills', 'eib.energy', 'eib.digital', 'eib.labor', 'eib.business', 'eib.transport', 'eib.finance', 'eib.uncertainty',
   'dig.dii_pct', 'conc.cr4_employment', 'bd.s1', 'bd.s3', 'bd.s5',
   'pulse.registrations', 'pulse.bankruptcies', 'price.hicp', 'cost.labour_index', 'cost.electricity', 'ppp.pli', 'ppp.volume_pc', 'tour.nights', 'tour.region', 'lab.min_wage', 'jobs.vacancy_rate',
+  'fc.gdp_growth', 'fc.inflation', 'fc.unemployment', 'fin.sme_loan_rate', 'sent.esi', 'sent.consumer', 'sent.sector', 'inc.disposable_pps',
 ];
 
 export interface PointRow {
@@ -124,8 +126,8 @@ async function loadIndex(q: Q, releaseIds: number[]): Promise<ObsIndex> {
      JOIN geographies g ON g.id = s.geo_id
      LEFT JOIN classification_members m ON m.id = s.class_member_id
      WHERE o.release_id = ANY($1::int[])
-     ORDER BY (d.source_code = $2) DESC, o.release_id`,
-    [releaseIds, LEGACY_SOURCE_ID],
+     ORDER BY CASE WHEN d.source_code = $2 THEN 0 WHEN d.source_code = ANY($3::text[]) THEN 1 ELSE 2 END, o.release_id`,
+    [releaseIds, LEGACY_SOURCE_ID, NATIONAL_SOURCES],
   );
   for (const row of r.rows) ix.add(row);
   return ix;
