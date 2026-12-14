@@ -236,6 +236,11 @@ export async function riskHistory(pool: Pool, snapshotId: string, nace: string, 
 
 /** Risk score of every industry in one country (percentiles are still across countries, per industry). */
 export async function riskSectors(pool: Pool, snapshotId: string, geo: string, period: string) {
+  return (await riskSectorsAll(pool, snapshotId, period, geo)).map(({ geo: _g, ...r }) => r);
+}
+
+/** Risk per industry for every country (or one, when `only` is set): the score is relative across countries either way. */
+export async function riskSectorsAll(pool: Pool, snapshotId: string, period: string, only?: string) {
   const base = await loadRiskBase(pool, snapshotId, period, null);
   const pulses = new Map<string, Promise<PulseD>>();
   const costsM = new Map<string, Promise<CostsD>>();
@@ -248,10 +253,11 @@ export async function riskSectors(pool: Pool, snapshotId: string, geo: string, p
       ]),
     ),
   );
-  return naces.map((n, i) => {
+  return naces.flatMap((n, i) => {
     const [pulse, costs] = inputs[i]!;
-    const row = scoreRisk(withDynamic(base.get(n)!, pulse, costs)).find((r) => r.geo === geo)!;
-    return { nace: n, score: row.score, level: row.level, coverage: row.coverage };
+    return scoreRisk(withDynamic(base.get(n)!, pulse, costs))
+      .filter((r) => (only ? r.geo === only : true))
+      .map((row) => ({ geo: row.geo, nace: n, score: row.score, level: row.level, coverage: row.coverage }));
   });
 }
 

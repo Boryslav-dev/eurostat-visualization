@@ -5,7 +5,6 @@ import {
   DEFAULT_PAGE_SIZE,
   EU_AGGREGATE,
   INDEX_METHODOLOGY_VERSION,
-  MAX_PAGE_SIZE,
   REGION_GROUPS,
   SCORE_COMPONENTS,
   type ScoreKey,
@@ -16,12 +15,15 @@ import { marketRow, METRIC_KEYS, type FactRow } from '../metrics.ts';
 import { badRequest } from '../problem.ts';
 import { factsForPeriod } from '../repo/facts.ts';
 import { newRouter, type Deps } from '../router.ts';
-import { riskSectors } from './insights.ts';
+import { riskSectorsAll } from './insights.ts';
 import { jsonOk, SnapshotLoose } from '../schemas.ts';
 import { parseGeo, parsePeriod } from '../scope.ts';
 
 const SCORE_KEYS = SCORE_COMPONENTS.map((s) => s.key) as ScoreKey[];
 const ROW_METRICS = [...new Set([...SCORE_KEYS, 'relDensity', 'active', 'turnover', 'avgTurn'])];
+
+/** All-countries mode returns country × industry rows, so the page may be larger than the catalogue default. */
+const MAX_SEARCH_PAGE = 500;
 
 const Filters = z
   .object({
@@ -38,15 +40,16 @@ const Filters = z
 const Body = z
   .object({
     geo: z.string().max(24).optional(),
+    allGeos: z.boolean().optional().openapi({ description: 'Все страны каталога: строки «страна × отрасль» с тем же индексом (перцентили к одному пулу стран)' }),
     period: z.string().max(9).optional(),
     weights: z.partialRecord(z.enum(SCORE_KEYS as [ScoreKey, ...ScoreKey[]]), z.number().finite().min(0).max(100)).optional(),
     minCoveragePct: z.number().finite().min(0).max(100).optional(),
     strict: z.boolean().optional().openapi({ description: 'Скрыть отрасли без индекса (покрытие ниже порога)' }),
     filters: Filters.optional(),
-    sort: z.enum(['score', 'coverage', 'risk', 'nace', ...METRIC_KEYS] as [string, ...string[]]).optional(),
+    sort: z.enum(['score', 'coverage', 'risk', 'nace', 'geo', ...METRIC_KEYS] as [string, ...string[]]).optional(),
     dir: z.enum(['asc', 'desc']).optional(),
     page: z.number().int().min(0).max(10_000).optional(),
-    pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
+    pageSize: z.number().int().min(1).max(MAX_SEARCH_PAGE).optional(),
   })
   .openapi('OpportunitySearch');
 
@@ -77,8 +80,9 @@ export function opportunityRoutes({ pool }: Deps) {
     async (c) => {
       const b = c.req.valid('json');
       const cat = await getCatalog(pool);
-      const geo = parseGeo(b.geo, cat);
-      if (geo === EU_AGGREGATE) throw badRequest('unsupported_geo', 'Индекс считается для стран, не для агрегата ЕС-27', { field: 'geo' });
+      const all = !!b.allGeos;
+      const geo = all ? EU_AGGREGATE : parseGeo(b.geo, cat);
+      if (!all && geo === EU_AGGREGATE) throw badRequest('unsupported_geo', 'Индекс считается для стран, не для агрегата ЕС-27', { field: 'geo' });
       const period = parsePeriod(b.period);
       const weights = Object.fromEntries(SCORE_COMPONENTS.map((s) => [s.key, b.weights?.[s.key] ?? s.weight])) as Record<ScoreKey, number>;
       const minCoveragePct = b.minCoveragePct ?? DEFAULT_MIN_INDEX_COVERAGE_PCT;
@@ -99,33 +103,35 @@ export function opportunityRoutes({ pool }: Deps) {
       for (const [nace, list] of byNace) {
         const info = cat.nace.get(nace);
         if (!info || info.isAggregate || isGroup(nace)) continue;
-        const own = list.find((f) => f.geo === geo);
-        if (!own) continue;
-        const components: Partial<Record<ScoreKey, number | null>> = {};
         const peers: Partial<Record<ScoreKey, number[]>> = {};
-        for (const k of SCORE_KEYS) {
-          components[k] = toNum(own[k]);
-          peers[k] = list.map((f) => toNum(f[k])).filter((x): x is number => x !== null && Number.isFinite(x));
+        for (const k of SCORE_KEYS) peers[k] = list.map((f) => toNum(f[k])).filter((x): x is number => x !== null && Number.isFinite(x));
+        for (const own of all ? list : list.filter((f) => f.geo === geo)) {
+          const components: Partial<Record<ScoreKey, number | null>> = {};
+          for (const k of SCORE_KEYS) components[k] = toNum(own[k]);
+          const idx = computeIndex({ components, peers, weights, minCoveragePct });
+          rows.push({ own, geo: own.geo, nace, nameRu: info.nameRu ?? info.nameOriginal ?? nace, ...idx });
         }
-        const idx = computeIndex({ components, peers, weights, minCoveragePct });
-        rows.push({ own, nace, nameRu: info.nameRu ?? info.nameOriginal ?? nace, ...idx });
       }
       const filters = b.filters ?? {};
       rows = rows.filter((x) => passesFilters(x.own, filters) && (!b.strict || x.score !== null));
       const sort = b.sort ?? 'score';
       const dir = b.dir === 'asc' ? 1 : -1;
       // Risk is not part of the facts row: score it per industry only when the user sorts by it.
-      const riskBy = sort === 'risk' ? new Map((await riskSectors(pool, cat.snapshotId, geo, period)).map((r) => [r.nace, r.score])) : null;
+      // In all-countries mode the client cannot fetch risk per country, so it always travels with the rows.
+      const risk = sort === 'risk' || all ? await riskSectorsAll(pool, cat.snapshotId, period, all ? undefined : geo) : null;
+      const riskBy = risk ? new Map(risk.map((r) => [`${r.geo}|${r.nace}`, r])) : null;
       const key = (x: (typeof rows)[number]): number | null =>
-        sort === 'score' ? x.score : sort === 'coverage' ? x.coverage : riskBy ? (riskBy.get(x.nace) ?? null) : toNum(x.own[sort]);
-      if (sort === 'nace') rows.sort((a, z2) => a.nace.localeCompare(z2.nace, undefined, { numeric: true }) * dir);
+        sort === 'score' ? x.score : sort === 'coverage' ? x.coverage : sort === 'risk' ? (riskBy!.get(`${x.geo}|${x.nace}`)?.score ?? null) : toNum(x.own[sort]);
+      const tie = (a: (typeof rows)[number], z2: (typeof rows)[number]) => a.nace.localeCompare(z2.nace, undefined, { numeric: true }) || a.geo.localeCompare(z2.geo);
+      if (sort === 'nace') rows.sort((a, z2) => tie(a, z2) * dir);
+      else if (sort === 'geo') rows.sort((a, z2) => (a.geo.localeCompare(z2.geo) || a.nace.localeCompare(z2.nace, undefined, { numeric: true })) * dir);
       else rows.sort((a, z2) => {
         const va = key(a);
         const vb = key(z2);
-        if (va === null && vb === null) return a.nace.localeCompare(z2.nace);
+        if (va === null && vb === null) return tie(a, z2);
         if (va === null) return 1;
         if (vb === null) return -1;
-        return va === vb ? a.nace.localeCompare(z2.nace) : (va - vb) * dir;
+        return va === vb ? tie(a, z2) : (va - vb) * dir;
       });
       const pageSize = b.pageSize ?? DEFAULT_PAGE_SIZE;
       const page = b.page ?? 0;
@@ -137,13 +143,16 @@ export function opportunityRoutes({ pool }: Deps) {
           total: rows.length,
           page,
           pageSize,
+          allGeos: all,
           rows: rows.slice(page * pageSize, page * pageSize + pageSize).map((x) => ({
+            geo: x.geo,
             nace: x.nace,
             nameRu: x.nameRu,
             score: x.score,
             coverage: x.coverage,
             breakdown: x.breakdown,
             metrics: marketRow(x.own, ROW_METRICS).metrics,
+            ...(all ? { risk: riskBy!.get(`${x.geo}|${x.nace}`) ?? null } : {}),
           })),
           peersPool: { size: poolGeos.size, geos: [...poolGeos].sort(), excludesEu: true },
           weights,

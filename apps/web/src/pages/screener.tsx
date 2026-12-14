@@ -38,6 +38,8 @@ export function ScreenerPage() {
     sort: 'score' as string,
     dir: 'desc' as 'asc' | 'desc',
     page: 0,
+    size: 50,
+    all: false as boolean,
     ...W_PARAMS,
   });
   const [presets, setPresets] = usePersistentState<{ name: string; version: number; weights: Weights }[]>('screener.presets', []);
@@ -45,10 +47,13 @@ export function ScreenerPage() {
   const weights: Weights = Object.fromEntries(SCORE_COMPONENTS.map((s) => [s.key, Number((f as Record<string, unknown>)[`w_${s.key}`] ?? s.weight)]));
   const wSum = Object.values(weights).reduce((a, b) => a + b, 0);
   const geo = scope.geo === EU_AGGREGATE ? 'ES' : scope.geo;
-  const pageSize = 35;
+  const pageSize = [50, 100, 200, 500].includes(Number(f.size)) ? Number(f.size) : 50;
+  const all = !!f.all;
+  const keyOf = (r: OpportunityRow) => `${r.geo}|${r.nace}`;
 
   const q = useOpportunities({
     geo,
+    allGeos: all || undefined,
     period: scope.period,
     weights,
     minCoveragePct: f.coverage,
@@ -67,13 +72,14 @@ export function ScreenerPage() {
     page: f.page,
     pageSize,
   });
-  const risk = useRiskSectors(geo, scope.period);
+  const risk = useRiskSectors(geo, scope.period, !all);
   const riskBy = useMemo(() => new Map((risk.data?.rows ?? []).map((x) => [x.nace, { geo, factors: [], ...x }])), [risk.data, geo]);
   const set = (patch: Partial<typeof f>) => setF({ ...patch, page: 0 });
   const setWeights = (w: Weights) => set(Object.fromEntries(Object.entries(w).map(([k, v]) => [`w_${k}`, v])) as Partial<typeof f>);
 
   const columns: Column<OpportunityRow>[] = [
     { key: 'nace', header: 'Отрасль', sticky: true, sortable: true, cell: (r) => (<><span className="faint xs">{r.nace}</span> {r.nameRu}</>) },
+    ...(all ? [{ key: 'geo', header: 'Страна', sortable: true, cell: (r: OpportunityRow) => <span style={{ fontWeight: r.geo === scope.geo ? 600 : 400 }}>{countryName(meta, r.geo)}</span> }] : []),
     {
       key: 'score',
       header: 'Индекс',
@@ -96,7 +102,7 @@ export function ScreenerPage() {
       hint: GLOSSARY.risk,
       align: 'r',
       sortable: true,
-      cell: (r) => (risk.isLoading ? <span className="faint">…</span> : <RiskBadge row={riskBy.get(r.nace)} />),
+      cell: (r) => (all ? <RiskBadge row={r.risk ? { geo: r.geo, factors: [], ...r.risk } : undefined} /> : risk.isLoading ? <span className="faint">…</span> : <RiskBadge row={riskBy.get(r.nace)} />),
     },
     ...(['margin', 'realGrowth', 's3', 'density', 'netRate', 'turnPc'] as const).map<Column<OpportunityRow>>((k) => {
       const m = meta?.metrics.find((x) => x.key === k);
@@ -106,12 +112,20 @@ export function ScreenerPage() {
 
   return (
     <>
-      <PageHead title={`Поиск ниш: ${countryName(meta, geo)}`}>
+      <PageHead title={all ? 'Поиск ниш: все страны' : `Поиск ниш: ${countryName(meta, geo)}`}>
         Индекс 0–100: взвешенные перцентили отрасли среди стран каталога (без ЕС-27), {periodLabel(scope.period)}. Если данных меньше порога покрытия, индекс не считается.
+        {all && ' Режим «все страны»: каждая строка — отрасль в одной стране, индекс тот же, что и в режиме одной страны, поэтому строки можно сравнивать напрямую.'}
       </PageHead>
-      {scope.geo === EU_AGGREGATE && <div className="banner warn">Для агрегата ЕС-27 индекс не считается — показана Испания. Выберите страну в контексте.</div>}
+      {!all && scope.geo === EU_AGGREGATE && <div className="banner warn">Для агрегата ЕС-27 индекс не считается — показана Испания. Выберите страну в контексте.</div>}
       <ScreenFilters>
         <h2>Фильтры экрана</h2>
+        <SelectField
+          id="f-all"
+          label="Страны"
+          value={all ? 'all' : 'one'}
+          onChange={(v) => set({ all: v === 'all', ...(v !== 'all' && f.sort === 'geo' ? { sort: 'score', dir: 'desc' as const } : {}) })}
+          options={[{ value: 'one', label: `Только ${countryName(meta, geo)}` }, { value: 'all', label: 'Все страны каталога' }]}
+        />
         <NumberField id="f-margin" label="Маржа от" suffix="%" value={f.minMargin} onChange={(v) => set({ minMargin: v })} />
         <NumberField id="f-s3" label="Выживаемость 3 года от" suffix="%" value={f.minS3} onChange={(v) => set({ minS3: v })} />
         <NumberField id="f-growth" label="Реальный рост от" suffix="%" value={f.minRealGrowth} onChange={(v) => set({ minRealGrowth: v })} />
@@ -154,7 +168,7 @@ export function ScreenerPage() {
 
       <Section
         title="Отрасли"
-        sub={q.data ? `${q.data.total} отраслей · пул сравнения: ${q.data.peersPool.size} стран · методика ${q.data.methodologyVersion}` : undefined}
+        sub={q.data ? `${q.data.total} ${all ? 'строк «страна × отрасль»' : 'отраслей'} · пул сравнения: ${q.data.peersPool.size} стран · методика ${q.data.methodologyVersion}` : undefined}
         foot="Нажмите на строку, чтобы увидеть вклад каждого показателя."
       >
         <States q={q} empty={(d) => !d.rows.length}>
@@ -164,18 +178,24 @@ export function ScreenerPage() {
                 caption="Отрасли по индексу"
                 columns={columns}
                 rows={d.rows}
-                rowKey={(r) => r.nace}
+                rowKey={keyOf}
                 sort={f.sort}
                 dir={f.dir}
-                onSort={(k) => set({ sort: k, dir: f.sort === k ? (f.dir === 'desc' ? 'asc' : 'desc') : k === 'nace' || k === 'risk' ? 'asc' : 'desc' })}
+                onSort={(k) => set({ sort: k, dir: f.sort === k ? (f.dir === 'desc' ? 'asc' : 'desc') : k === 'nace' || k === 'risk' || k === 'geo' ? 'asc' : 'desc' })}
                 onRowClick={setOpen}
-                selected={open?.nace}
+                selected={open ? keyOf(open) : undefined}
                 maxHeight={620}
               />
               <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
                 <button className="btn" disabled={f.page === 0} onClick={() => setF({ page: f.page - 1 })}>Назад</button>
                 <span className="small muted">Стр. {f.page + 1} из {Math.max(1, Math.ceil(d.total / pageSize))}</span>
                 <button className="btn" disabled={(f.page + 1) * pageSize >= d.total} onClick={() => setF({ page: f.page + 1 })}>Дальше</button>
+                <label className="small muted" style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+                  Строк на странице
+                  <select className="select" style={{ width: 'auto' }} value={pageSize} onChange={(e) => set({ size: Number(e.target.value) })}>
+                    {[50, 100, 200, 500].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
               </div>
             </>
           )}
@@ -188,7 +208,7 @@ export function ScreenerPage() {
           <div className="drawer" role="dialog" aria-label={`Разбор индекса: ${open.nameRu}`}>
             <div className="drawer-head">
               <div>
-                <div className="faint xs">{open.nace}</div>
+                <div className="faint xs">{open.nace}{all ? ` · ${countryName(meta, open.geo)}` : ''}</div>
                 <h3>{open.nameRu}</h3>
                 <div className="small muted">
                   Индекс {open.score === null ? 'не рассчитан' : fmtNum(open.score, 0)} · покрытие {fmtPct(open.coverage, 0)}
@@ -217,7 +237,7 @@ export function ScreenerPage() {
                 </tbody>
               </table>
               <p className="xs muted" style={{ margin: 0 }}>Перцентиль считается среди стран каталога с данными по этой отрасли и периоду; для «ниже — лучше» шкала перевёрнута. Нужно минимум 4 страны.</p>
-              <button className="btn primary" onClick={() => navigate({ pathname: '/overview', search: scopeToParams({ ...scope, nace: open.nace }, new URLSearchParams(window.location.search)).toString() })}>
+              <button className="btn primary" onClick={() => navigate({ pathname: '/overview', search: scopeToParams({ ...scope, geo: open.geo, nace: open.nace }, new URLSearchParams(window.location.search)).toString() })}>
                 Открыть в обзоре
               </button>
             </div>

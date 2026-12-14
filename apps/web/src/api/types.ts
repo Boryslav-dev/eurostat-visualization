@@ -84,16 +84,19 @@ export interface Breakdown {
   reason: string | null;
 }
 export interface OpportunityRow {
+  geo: string;
   nace: string;
   nameRu: string;
   score: number | null;
   coverage: number;
   breakdown: Breakdown[];
   metrics: Record<string, MV>;
+  risk?: { score: number | null; level: RiskLevel | null; coverage: number } | null;
 }
 export interface Opportunities {
   snapshotId: string;
   total: number;
+  allGeos?: boolean;
   rows: OpportunityRow[];
   peersPool: { size: number; geos: string[]; excludesEu: boolean };
   weights: Record<string, number>;
@@ -102,6 +105,7 @@ export interface Opportunities {
 }
 export interface OpportunityQuery {
   geo: string;
+  allGeos?: boolean;
   period: string;
   weights?: Record<string, number>;
   minCoveragePct?: number;
