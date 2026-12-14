@@ -17,7 +17,7 @@ import { factsForPeriod } from '../repo/facts.ts';
 import { newRouter, type Deps } from '../router.ts';
 import { riskSectorsAll } from './insights.ts';
 import { jsonOk, SnapshotLoose } from '../schemas.ts';
-import { parseGeo, parsePeriod } from '../scope.ts';
+import { parseGeo, parseNace, parsePeriod } from '../scope.ts';
 
 const SCORE_KEYS = SCORE_COMPONENTS.map((s) => s.key) as ScoreKey[];
 const ROW_METRICS = [...new Set([...SCORE_KEYS, 'relDensity', 'active', 'turnover', 'avgTurn'])];
@@ -42,6 +42,7 @@ const Body = z
     geo: z.string().max(24).optional(),
     allGeos: z.boolean().optional().openapi({ description: 'Все страны каталога: строки «страна × отрасль» с тем же индексом (перцентили к одному пулу стран)' }),
     period: z.string().max(9).optional(),
+    nace: z.string().max(24).optional().openapi({ description: 'Только эта отрасль (с allGeos — рейтинг стран для одной отрасли)' }),
     weights: z.partialRecord(z.enum(SCORE_KEYS as [ScoreKey, ...ScoreKey[]]), z.number().finite().min(0).max(100)).optional(),
     minCoveragePct: z.number().finite().min(0).max(100).optional(),
     strict: z.boolean().optional().openapi({ description: 'Скрыть отрасли без индекса (покрытие ниже порога)' }),
@@ -99,10 +100,12 @@ export function opportunityRoutes({ pool }: Deps) {
         byNace.set(f.nace, list);
       }
       const isGroup = (n: string) => (REGION_GROUPS as readonly string[]).includes(n);
+      const only = b.nace ? parseNace(b.nace, cat) : null;
       let rows = [];
       for (const [nace, list] of byNace) {
         const info = cat.nace.get(nace);
-        if (!info || info.isAggregate || isGroup(nace)) continue;
+        if (only ? nace !== only : !info || info.isAggregate || isGroup(nace)) continue;
+        if (!info) continue;
         const peers: Partial<Record<ScoreKey, number[]>> = {};
         for (const k of SCORE_KEYS) peers[k] = list.map((f) => toNum(f[k])).filter((x): x is number => x !== null && Number.isFinite(x));
         for (const own of all ? list : list.filter((f) => f.geo === geo)) {

@@ -5,7 +5,7 @@ import { DEFAULT_MIN_INDEX_COVERAGE_PCT, EU_AGGREGATE, SCORE_COMPONENTS } from '
 import { useMeta, useOpportunities, useRiskSectors } from '../api/hooks.ts';
 import type { OpportunityRow } from '../api/types.ts';
 import { DataTable, type Column } from '../components/DataTable.tsx';
-import { Check, countryName, NumberField, periodLabel, ScreenFilters, Section, SelectField, Slider, States } from '../components/ui.tsx';
+import { Check, countryName, naceName, NumberField, periodLabel, ScreenFilters, Section, SelectField, Slider, States } from '../components/ui.tsx';
 import { fmtNum, fmtPct } from '@atlas/domain';
 import { colHeader, th, UNIT_LABEL, Value } from '../lib/format.tsx';
 import { usePersistentState } from '../state/persist.ts';
@@ -40,6 +40,7 @@ export function ScreenerPage() {
     page: 0,
     size: 50,
     all: false as boolean,
+    only: false as boolean,
     ...W_PARAMS,
   });
   const [presets, setPresets] = usePersistentState<{ name: string; version: number; weights: Weights }[]>('screener.presets', []);
@@ -49,15 +50,18 @@ export function ScreenerPage() {
   const geo = scope.geo === EU_AGGREGATE ? 'ES' : scope.geo;
   const pageSize = [50, 100, 200, 500].includes(Number(f.size)) ? Number(f.size) : 50;
   const all = !!f.all;
+  const only = !!f.only;
   const keyOf = (r: OpportunityRow) => `${r.geo}|${r.nace}`;
 
   const q = useOpportunities({
     geo,
     allGeos: all || undefined,
+    nace: only ? scope.nace : undefined,
     period: scope.period,
     weights,
     minCoveragePct: f.coverage,
-    strict: f.strict,
+    // One industry is at most one row per country: keep rows without an index visible.
+    strict: f.strict && !only,
     filters: {
       minMargin: f.minMargin ?? undefined,
       minS3: f.minS3 ?? undefined,
@@ -112,7 +116,7 @@ export function ScreenerPage() {
 
   return (
     <>
-      <PageHead title={all ? 'Поиск ниш: все страны' : `Поиск ниш: ${countryName(meta, geo)}`}>
+      <PageHead title={`Поиск ниш: ${all ? 'все страны' : countryName(meta, geo)}${only ? ` · ${naceName(meta, scope.nace)}` : ''}`}>
         Индекс 0–100: взвешенные перцентили отрасли среди стран каталога (без ЕС-27), {periodLabel(scope.period)}. Если данных меньше порога покрытия, индекс не считается.
         {all && ' Режим «все страны»: каждая строка — отрасль в одной стране, индекс тот же, что и в режиме одной страны, поэтому строки можно сравнивать напрямую.'}
       </PageHead>
@@ -125,6 +129,13 @@ export function ScreenerPage() {
           value={all ? 'all' : 'one'}
           onChange={(v) => set({ all: v === 'all', ...(v !== 'all' && f.sort === 'geo' ? { sort: 'score', dir: 'desc' as const } : {}) })}
           options={[{ value: 'one', label: `Только ${countryName(meta, geo)}` }, { value: 'all', label: 'Все страны каталога' }]}
+        />
+        <SelectField
+          id="f-only"
+          label="Отрасли"
+          value={only ? 'one' : 'all'}
+          onChange={(v) => set({ only: v === 'one' })}
+          options={[{ value: 'all', label: 'Все отрасли' }, { value: 'one', label: `Только ${scope.nace} (из контекста)` }]}
         />
         <NumberField id="f-margin" label="Маржа от" suffix="%" value={f.minMargin} onChange={(v) => set({ minMargin: v })} />
         <NumberField id="f-s3" label="Выживаемость 3 года от" suffix="%" value={f.minS3} onChange={(v) => set({ minS3: v })} />

@@ -106,6 +106,7 @@ export interface Opportunities {
 export interface OpportunityQuery {
   geo: string;
   allGeos?: boolean;
+  nace?: string;
   period: string;
   weights?: Record<string, number>;
   minCoveragePct?: number;
