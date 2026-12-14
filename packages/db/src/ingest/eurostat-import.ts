@@ -5,6 +5,7 @@ import { COUNTRY_CODES, EU_AGGREGATE } from '@atlas/domain';
 import { COUNTRY_GEO_VERSION, ensureClassification, ensureDataset, ensureGeographies, ensureMembers, ensureMetrics, ensureSource, isNaceAggregate, naceParent, NUTS_GEO_VERSION } from './catalog.ts';
 import { DEFAULT_GEOS, FAMILIES, type FamilyRequest, type MappedRow } from './eurostat-families.ts';
 import { ObservationBuffer } from './series.ts';
+import { NACE_EXTRA } from './nace-extra.ts';
 import { ensureRelease, finishRun, startRun } from './run.ts';
 
 export const EUROSTAT_SOURCE = 'eurostat';
@@ -79,6 +80,9 @@ export async function ingestEurostat(pool: pg.Pool, families: string[], opts: Eu
       { scheme: 'EU' as const, version: COUNTRY_GEO_VERSION, code: EU_AGGREGATE, kind: 'eu_aggregate' as const },
     ]);
     ctxRegions = await regionsByCountry(setup);
+    // Extra catalogue codes (names make them part of the allowlist below).
+    const naceCls = await ensureClassification(setup, 'NACE_R2', 'NACE_REV_2', 'NACE Rev. 2 (incl. Eurostat aggregates)');
+    await ensureMembers(setup, naceCls, Object.entries(NACE_EXTRA).map(([code, nameRu]) => ({ code, nameRu, parentCode: naceParent(code) })));
     naceAllow = await naceAllowlist(setup);
   } finally {
     setup.release();
@@ -121,6 +125,8 @@ export async function ingestEurostat(pool: pg.Pool, families: string[], opts: Eu
           hash.update(JSON.stringify(decoded.rows));
         });
         if (failures === reqs.length) throw new Error(`all ${reqs.length} requests failed`);
+        // Stored rows depend on the catalogue allowlist too: a larger catalogue must produce a new release.
+        if (naceAllow) hash.update(JSON.stringify([...naceAllow].sort()));
         const checksum = hash.digest('hex');
 
         await client.query('BEGIN');

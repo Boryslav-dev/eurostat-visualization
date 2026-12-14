@@ -31,7 +31,7 @@ export function priceIndexFor(nace: string): { code: string; label: string; exac
     [/^S96/, 'CP1211', 'Цены парикмахерских и салонов (HICP CP1211)'],
     [/^H49/, 'CP0732', 'Цены пассажирских автоперевозок (HICP CP0732)'],
     [/^N79/, 'CP096', 'Цены турпакетов (HICP CP096)'],
-    [/^G47(1|2)/, 'CP01', 'Цены продуктов питания (HICP CP01)'],
+    [/^G47(1|2)|^C1[01]/, 'CP01', 'Цены продуктов питания (HICP CP01)'],
   ];
   const r = rules.find(([re]) => re.test(nace));
   return r ? { code: r[1], label: r[2], exact: true } : { code: 'CP00', label: 'Общая инфляция (HICP CP00) — отраслевого индекса цен нет', exact: false };
