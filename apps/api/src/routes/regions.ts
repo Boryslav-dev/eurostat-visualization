@@ -171,6 +171,95 @@ export function regionRoutes({ pool }: Deps) {
   r.openapi(
     createRoute({
       method: 'get',
+      path: '/regions/{nuts}/summary',
+      tags: ['Регионы'],
+      summary: 'Сводка региона: в каких региональных группах NACE мало фирм и где выгоднее открываться (перцентили среди регионов страны)',
+      request: {
+        params: z.object({ nuts: z.string().regex(/^[A-Z]{2}[A-Z0-9]{1,6}$/).openapi({ param: { name: 'nuts', in: 'path' }, example: 'ES300' }) }),
+        query: z.object({ period: qs('period', 'Период') }),
+      },
+      responses: jsonOk(SnapshotLoose),
+    }),
+    async (c) => {
+      const { nuts } = c.req.valid('param');
+      const period = parsePeriod(c.req.valid('query').period);
+      const cat = await getCatalog(pool);
+      const { rows } = await pool.query<{ nuts: string; region_group: string; density: number | null; s3: number | null; net_rate: number | null; population: number | null }>(
+        `SELECT rf.nuts, rf.region_group, rf.density::float8 AS density, rf.s3::float8 AS s3, rf.net_rate::float8 AS net_rate, rf.population::float8 AS population
+         FROM ${regionSource(period)}
+         WHERE rf.country = (SELECT country FROM region_facts WHERE snapshot_id = $1 AND nuts = $2 LIMIT 1)`,
+        [cat.snapshotId, nuts],
+      );
+      const own = rows.filter((x) => x.nuts === nuts);
+      if (!own.length) throw notFound(`Нет данных по региону ${nuts}`);
+      const name = (await pool.query<{ name: string | null }>(`SELECT coalesce(name_ru, name_original) AS name FROM geographies WHERE scheme = 'NUTS' AND version = 'atlas' AND code = $1`, [nuts])).rows[0]?.name ?? nuts;
+      const inc = (
+        await pool.query<{ period: string; value: number }>(
+          `SELECT period, value::float8 AS value FROM series_points WHERE snapshot_id = $1 AND kind = 'inc.disposable_pps' AND geo = $2 AND value IS NOT NULL ORDER BY period DESC LIMIT 1`,
+          [cat.snapshotId, nuts.slice(0, 4)],
+        )
+      ).rows[0];
+      const med = (v: number[]) => {
+        if (!v.length) return null;
+        const s = [...v].sort((a, b) => a - b);
+        const m = s.length >> 1;
+        return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+      };
+      // Same scoring as the white-spot table: percentile among the country's regions, density counts twice.
+      const pct = (vals: number[], v: number, dir: number) => {
+        if (vals.length < 4) return null;
+        const better = vals.filter((x) => dir * x < dir * v).length;
+        const ties = vals.filter((x) => x === v).length;
+        return (100 * (better + 0.5 * Math.max(0, ties - 1))) / (vals.length - 1);
+      };
+      const F = [
+        { key: 'density' as const, dir: -1, weight: 2, label: 'мало фирм на жителя' },
+        { key: 's3' as const, dir: 1, weight: 1, label: 'высокая выживаемость' },
+        { key: 'net_rate' as const, dir: 1, weight: 1, label: 'фирм становится больше' },
+      ];
+      const groups = own
+        .filter((o) => o.region_group !== 'B-S_X_O_S94')
+        .map((o) => {
+          const peers = rows.filter((x) => x.region_group === o.region_group);
+          const col = (k: 'density' | 's3' | 'net_rate') => peers.map((x) => x[k]).filter((x): x is number => x !== null);
+          const parts = F.map((f) => ({ f, p: o[f.key] === null ? null : pct(col(f.key), o[f.key]!, f.dir) })).filter((x) => x.p !== null);
+          const w = parts.reduce((s, x) => s + x.f.weight, 0);
+          const score = parts.some((x) => x.f.key === 'density') && parts.length >= 2 ? parts.reduce((s, x) => s + x.f.weight * x.p!, 0) / w : null;
+          const dMed = med(col('density'));
+          return {
+            group: o.region_group,
+            name: cat.nace.get(o.region_group)?.nameRu ?? cat.nace.get(o.region_group)?.nameOriginal ?? o.region_group,
+            density: o.density,
+            densityMedian: dMed,
+            densityRatio: o.density !== null && dMed ? o.density / dMed : null,
+            s3: o.s3,
+            s3Median: med(col('s3')),
+            netRate: o.net_rate,
+            netRateMedian: med(col('net_rate')),
+            regions: peers.length,
+            score,
+            reasons: parts.filter((x) => x.p! >= 70).map((x) => x.f.label),
+          };
+        })
+        .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+      return c.json(
+        {
+          snapshotId: cat.snapshotId,
+          nuts,
+          name,
+          period,
+          population: own.find((o) => o.population !== null)?.population ?? null,
+          income: inc ? { value: inc.value, period: inc.period, nuts2: nuts.slice(0, 4) } : null,
+          groups,
+        },
+        200,
+      );
+    },
+  );
+
+  r.openapi(
+    createRoute({
+      method: 'get',
       path: '/boundaries',
       tags: ['Регионы'],
       summary: 'Границы GISCO (GeoJSON): страны или NUTS 3 одной страны',

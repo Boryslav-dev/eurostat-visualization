@@ -23,6 +23,7 @@ import type {
   Opportunities,
   OpportunityQuery,
   Quality,
+  RegionSummary,
   RegionTrend,
   Regions,
   Regulation,
@@ -71,6 +72,8 @@ export const useOpportunities = (body: OpportunityQuery) => usePost<Opportunitie
 export const useRegions = (p: { country: string; nace?: string; group?: string; period: string; metric: string }) => useGet<Regions>('/regions', p);
 export const useRegionTrend = (nuts: string | null, group: string | null) =>
   useGet<RegionTrend>(`/regions/${encodeURIComponent(nuts ?? '_')}/trend`, { group: group ?? undefined }, { enabled: !!nuts && !!group });
+export const useRegionSummary = (nuts: string | null, period: string) =>
+  useGet<RegionSummary>(`/regions/${encodeURIComponent(nuts ?? '_')}/summary`, { period }, { enabled: !!nuts });
 export const useBoundaries = (scheme: 'nuts' | 'countries', country?: string) =>
   useGet<Boundaries>('/boundaries', { scheme, country }, { staleTime: 24 * 3600_000, enabled: scheme === 'countries' || !!country });
 export const useDemand = (s: Scope, coicop: string) => useGet<Demand>('/demand', { ...scopeParams(s), coicop, period: undefined });

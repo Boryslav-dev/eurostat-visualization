@@ -143,7 +143,7 @@ export function ConclusionsPage() {
 
   return (
     <>
-      <PageHead title={`Выводы: ${naceName(meta, scope.nace)}`}>
+      <PageHead title={`Выводы: ${naceName(meta, scope.nace)}`} actions={<button className="btn no-print" onClick={() => window.print()} disabled={!q.data}>Сохранить в PDF</button>}>
         {countryName(meta, scope.geo)}, {periodLabel(scope.period)}. Все показатели в одном месте, переведённые на простой язык. Сравнение — {scope.geo === 'EU27_2020' ? 'с медианой стран' : 'с ЕС-27'}.
       </PageHead>
       <States q={q} height={320}>

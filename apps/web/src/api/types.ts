@@ -133,6 +133,29 @@ export interface Regions {
   rows: RegionRow[];
   coverage: { regions: number; withValue: number; pct: number };
 }
+export interface RegionSummaryGroup {
+  group: string;
+  name: string;
+  density: number | null;
+  densityMedian: number | null;
+  densityRatio: number | null;
+  s3: number | null;
+  s3Median: number | null;
+  netRate: number | null;
+  netRateMedian: number | null;
+  regions: number;
+  score: number | null;
+  reasons: string[];
+}
+export interface RegionSummary {
+  snapshotId: string;
+  nuts: string;
+  name: string;
+  period: string;
+  population: number | null;
+  income: { value: number; period: string; nuts2: string } | null;
+  groups: RegionSummaryGroup[];
+}
 export interface RegionTrend {
   nuts: string;
   name: string;

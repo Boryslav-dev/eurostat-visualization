@@ -34,7 +34,7 @@ export function ScreenerPage() {
     positiveNet: false as boolean,
     densityBelowEu: false as boolean,
     coverage: DEFAULT_MIN_INDEX_COVERAGE_PCT,
-    strict: false as boolean,
+    strict: true as boolean,
     sort: 'score' as string,
     dir: 'desc' as 'asc' | 'desc',
     page: 0,
@@ -169,7 +169,7 @@ export function ScreenerPage() {
       <Section
         title="Отрасли"
         sub={q.data ? `${q.data.total} ${all ? 'строк «страна × отрасль»' : 'отраслей'} · пул сравнения: ${q.data.peersPool.size} стран · методика ${q.data.methodologyVersion}` : undefined}
-        foot="Нажмите на строку, чтобы увидеть вклад каждого показателя."
+        foot="Нажмите на строку, чтобы увидеть вклад каждого показателя. Для детальных кодов (большинство групп и классов) Евростат не публикует демографию — открытия, закрытия, выживаемость и плотность, поэтому риск и индекс у них часто не считаются. Такие строки скрыты галочкой «Скрыть отрасли без индекса»; значения не подставляются."
       >
         <States q={q} empty={(d) => !d.rows.length}>
           {(d) => (
